@@ -46,8 +46,10 @@ class MikuCareDevicePowerSensor(MikuCareCoordinatorEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        # Respect failed coordinator updates instead of showing old data
-        return super().available and self.coordinator.data is not None
+        # Respect failed coordinator updates instead of showing old data, and
+        # treat a monitor the cloud reports as disconnected as unreachable
+        data = self.coordinator.data
+        return super().available and data is not None and data.power is not None
 
     @property
     def is_on(self):

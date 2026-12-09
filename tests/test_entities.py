@@ -13,9 +13,11 @@ from homeassistant.helpers import entity_registry as er
 
 from .common import entity_id
 from .common import ws_message
+from .const import DEVICE_ACTIVE
 from .const import DEVICE_ID
 from .const import DEVICE_OFFLINE
 from .const import DEVICE_STANDBY
+from custom_components.mikucare.const import DATA_COORDINATORS
 from custom_components.mikucare.const import DOMAIN
 from custom_components.mikucare.sensor import SENSORS
 
@@ -162,11 +164,6 @@ async def test_standby_sensors_are_unknown(
     assert state(hass, "sensor", "breaths").state == STATE_UNKNOWN
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Offline monitors show unknown, not unavailable: "
-    "https://github.com/dillwishlist/ha-mikucare/issues/29",
-)
 async def test_offline_monitor_is_unavailable(
     hass: HomeAssistant, config_entry, mock_api, mock_client_cls, device
 ):
@@ -175,4 +172,20 @@ async def test_offline_monitor_is_unavailable(
     await setup_integration(hass, config_entry)
 
     assert state(hass, "binary_sensor", "power").state == STATE_UNAVAILABLE
-    assert state(hass, "sensor", "breaths").state == STATE_UNAVAILABLE
+    for sensor in SENSORS:
+        assert state(hass, "sensor", sensor["key"]).state == STATE_UNAVAILABLE
+
+
+async def test_monitor_coming_online_becomes_available(
+    hass: HomeAssistant, config_entry, mock_api, mock_client_cls, device
+):
+    device.update(DEVICE_OFFLINE)
+    await setup_integration(hass, config_entry)
+    coordinator = hass.data[DOMAIN][config_entry.entry_id][DATA_COORDINATORS][0]
+
+    device.update(DEVICE_ACTIVE)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert state(hass, "binary_sensor", "power").state == STATE_ON
+    assert state(hass, "sensor", "breaths").state == STATE_UNKNOWN
