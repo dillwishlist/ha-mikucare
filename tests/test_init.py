@@ -2,6 +2,18 @@
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.mikucare.const import DOMAIN
+
+from .conftest import DEVICE_ID
+
+
+def entity_id(hass: HomeAssistant, platform: str, key: str) -> str:
+    """Find an entity by unique ID: entity IDs vary across HA versions."""
+    return er.async_get(hass).async_get_entity_id(
+        platform, DOMAIN, f"{DEVICE_ID}_{key}"
+    )
 
 
 async def test_setup_and_unload(
@@ -15,8 +27,9 @@ async def test_setup_and_unload(
     assert config_entry.state is ConfigEntryState.LOADED
     mock_api.login.assert_awaited_once()
     mock_client.connect.assert_awaited_once()
-    assert hass.states.get("binary_sensor.baby_power").state == STATE_ON
-    assert hass.states.get("sensor.baby_breaths") is not None
+    power = entity_id(hass, "binary_sensor", "power")
+    assert hass.states.get(power).state == STATE_ON
+    assert entity_id(hass, "sensor", "breaths") is not None
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     await hass.async_block_till_done()
