@@ -86,7 +86,7 @@ class MikuCareDeviceData:
         if data is None:
             data = {}
 
-        self.analytics_update_time = datetime.fromtimestamp(data.get("time", 0))
+        self.analytics_update_time = datetime.fromtimestamp(data.get("time") or 0)
         self.analytics_received = time.monotonic() if data else None
         self.breaths = data.get("bpm")
         self.humidity = data.get("humid")

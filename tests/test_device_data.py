@@ -113,6 +113,14 @@ def test_empty_analytics_clears_fields(clock, payload):
         assert getattr(data, field) is None
 
 
+def test_analytics_with_null_time_uses_epoch(clock):
+    data = MikuCareDeviceData()
+
+    data.update_from_analytics_data({"time": None})
+
+    assert data.analytics_update_time.timestamp() == 0
+
+
 def test_rnd_data_fields_are_mapped():
     data = MikuCareDeviceData()
 
