@@ -8,3 +8,6 @@ venv
 
 # Local Miku/Cognito credentials
 tokens.json
+.pytest_cache/
+htmlcov/
+coverage.xml

@@ -1,39 +1,21 @@
 """Shared fixtures for Miku Care tests."""
 import copy
 from collections.abc import Generator
-from unittest.mock import AsyncMock
+from unittest.mock import create_autospec
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from custom_components.mikucare.api import MikuCareApi
 from custom_components.mikucare.const import CONF_COGNITO_USERNAME
-from custom_components.mikucare.const import CONF_DEVICE_PASSWORD
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
 from custom_components.mikucare.const import DOMAIN
-from homeassistant.const import CONF_PASSWORD
+from custom_components.mikucare.device_client import MikuCareDeviceClient
 from homeassistant.const import CONF_USERNAME
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-DEVICE_ID = "device-1"
-
-DEVICE_ACTIVE = {
-    "deviceId": DEVICE_ID,
-    "subjectName": "Baby",
-    "partNumber": "MIKU-2",
-    "mikuVersion": "1.0.0",
-    "connectionStatus": "connected",
-    "state": {"standbyMode": "inactive"},
-}
-DEVICE_STANDBY = {**DEVICE_ACTIVE, "state": {"standbyMode": "active"}}
-DEVICE_OFFLINE = {**DEVICE_ACTIVE, "connectionStatus": "disconnected"}
-
-ENTRY_DATA = {
-    CONF_USERNAME: "user@example.com",
-    CONF_PASSWORD: "password",
-    CONF_DEVICE_PASSWORD: "device-password",
-    CONF_REFRESH_TOKEN: "refresh-token",
-    CONF_COGNITO_USERNAME: "cognito-user",
-}
+from .const import DEVICE_ACTIVE
+from .const import ENTRY_DATA
 
 
 @pytest.fixture(autouse=True)
@@ -69,25 +51,60 @@ def mock_cognito() -> Generator[MagicMock]:
 
 
 @pytest.fixture
-def mock_api(mock_cognito, device) -> Generator[MagicMock]:
-    """Replace the Miku cloud API used at setup and by the coordinator."""
-    api = MagicMock()
-    api.login = AsyncMock()
-    api.list_devices = AsyncMock(side_effect=lambda: [device])
-    api.get_device = AsyncMock(side_effect=lambda device_id: device)
-    with patch("custom_components.mikucare.MikuCareApi", return_value=api):
-        yield api
+def mock_api_cls(mock_cognito, device) -> Generator[MagicMock]:
+    """Replace the Miku cloud API class used at setup.
+
+    The instance is mock_api_cls.return_value. Like the real API, login()
+    calls the on_login callback passed to the constructor.
+    """
+    api = create_autospec(MikuCareApi, instance=True)
+
+    async def login():
+        on_login = api_cls.call_args.kwargs.get("on_login")
+        if on_login is not None:
+            on_login()
+
+    api.login.side_effect = login
+    api.list_devices.side_effect = lambda: [device]
+    api.get_device.side_effect = lambda device_id: device
+    with patch("custom_components.mikucare.MikuCareApi", return_value=api) as api_cls:
+        yield api_cls
 
 
 @pytest.fixture
-def mock_client() -> Generator[MagicMock]:
-    """Replace the device WebSocket client: no sockets are opened."""
-    client = MagicMock()
-    client.socket = None
-    client.connect = AsyncMock()
-    client.disconnect = AsyncMock()
+def mock_api(mock_api_cls) -> MagicMock:
+    """The mocked Miku cloud API instance."""
+    return mock_api_cls.return_value
+
+
+@pytest.fixture
+def mock_client_cls() -> Generator[MagicMock]:
+    """Replace the device WebSocket client class: no sockets are opened.
+
+    Each construction returns a new client, also appended to
+    mock_client_cls.clients. connect() opens a fake socket and
+    disconnect() clears it, like the real client.
+    """
+    clients = []
+
+    def new_client(*args, **kwargs):
+        client = create_autospec(MikuCareDeviceClient, instance=True)
+        client.socket = None
+
+        async def connect():
+            client.socket = MagicMock()
+
+        async def disconnect():
+            client.socket = None
+
+        client.connect.side_effect = connect
+        client.disconnect.side_effect = disconnect
+        clients.append(client)
+        return client
+
     with patch(
         "custom_components.mikucare.coordinator.MikuCareDeviceClient",
-        return_value=client,
-    ):
-        yield client
+        side_effect=new_client,
+    ) as client_cls:
+        client_cls.clients = clients
+        yield client_cls

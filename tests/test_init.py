@@ -5,7 +5,7 @@ from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .conftest import DEVICE_ID
+from .const import DEVICE_ID
 
 
 def entity_id(hass: HomeAssistant, platform: str, key: str) -> str:
@@ -16,7 +16,7 @@ def entity_id(hass: HomeAssistant, platform: str, key: str) -> str:
 
 
 async def test_setup_and_unload(
-    hass: HomeAssistant, config_entry, mock_api, mock_client
+    hass: HomeAssistant, config_entry, mock_api, mock_client_cls
 ):
     config_entry.add_to_hass(hass)
 
@@ -25,8 +25,10 @@ async def test_setup_and_unload(
 
     assert config_entry.state is ConfigEntryState.LOADED
     mock_api.login.assert_awaited_once()
-    mock_client.connect.assert_awaited_once()
+    (client,) = mock_client_cls.clients
+    client.connect.assert_awaited_once()
     power = entity_id(hass, "binary_sensor", "power")
+    assert power is not None
     assert hass.states.get(power).state == STATE_ON
     assert entity_id(hass, "sensor", "breaths") is not None
 
@@ -34,4 +36,5 @@ async def test_setup_and_unload(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.NOT_LOADED
-    mock_client.disconnect.assert_awaited_once()
+    client.disconnect.assert_awaited_once()
+    assert client.socket is None
