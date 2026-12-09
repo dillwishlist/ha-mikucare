@@ -17,9 +17,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import MikuCareApi
 from .cognito import create_cognito
+from .const import CONF_COGNITO_USERNAME
 from .const import CONF_DEVICE_GROUP_KEY
 from .const import CONF_DEVICE_KEY
 from .const import CONF_DEVICE_PASSWORD
+from .const import CONF_REFRESH_TOKEN
 from .const import DATA_API
 from .const import DATA_COGNITO
 from .const import DATA_COORDINATORS
@@ -51,13 +53,27 @@ async def async_create_data(
     cognito = await hass.async_add_executor_job(
         partial(
             create_cognito,
-            username=username,
+            username=config_data.get(CONF_COGNITO_USERNAME) or username,
+            refresh_token=config_data.get(CONF_REFRESH_TOKEN),
             device_group_key=device_group_key,
             device_key=device_key,
         )
     )
 
-    api = MikuCareApi(cognito, session, password, device_password)
+    def persist_tokens():
+        # Save rotated refresh tokens so restarts don't need a new SMS code
+        new_data = {
+            CONF_REFRESH_TOKEN: cognito.refresh_token,
+            CONF_COGNITO_USERNAME: cognito.username,
+        }
+        if any(config_entry.data.get(k) != v for k, v in new_data.items()):
+            hass.config_entries.async_update_entry(
+                config_entry, data={**config_entry.data, **new_data}
+            )
+
+    api = MikuCareApi(
+        cognito, session, password, device_password, on_login=persist_tokens
+    )
     await api.login()
 
     devices = await api.list_devices()

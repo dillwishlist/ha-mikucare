@@ -53,10 +53,16 @@ async def call_cognito(cognito, func, args=None):
 
 
 async def login(cognito: Cognito, password: str, device_password: str):
-    if cognito.access_token is not None:
+    # Prefer the refresh token: a full password login triggers SMS MFA when
+    # Miku does not issue a remembered-device key.
+    if cognito.refresh_token is not None:
         try:
-            _LOGGER.debug("login: Refresh token if expired")
-            await call_cognito(cognito, cognito.check_token)
+            if cognito.access_token is not None:
+                _LOGGER.debug("login: Refresh token if expired")
+                await call_cognito(cognito, cognito.check_token)
+            else:
+                _LOGGER.debug("login: Get access token from refresh token")
+                await call_cognito(cognito, cognito.renew_access_token)
             return
         except Exception as err:
             _LOGGER.debug("login: Error refreshing tokens: %s", err)

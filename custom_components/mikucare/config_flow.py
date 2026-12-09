@@ -9,9 +9,11 @@ from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_USERNAME
 
 from .cognito import create_cognito
+from .const import CONF_COGNITO_USERNAME
 from .const import CONF_DEVICE_GROUP_KEY
 from .const import CONF_DEVICE_KEY
 from .const import CONF_DEVICE_PASSWORD
+from .const import CONF_REFRESH_TOKEN
 from .const import DOMAIN
 from .pycognito import Cognito
 from .pycognito.aws_srp import AWSSRP
@@ -96,6 +98,9 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     data_schema=vol.Schema(_get_mfa_schema(user_input)),
                     errors=errors,
                 )
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("async_step_auth: Unexpected login error")
+                errors = {"base": "unknown"}
 
             if len(errors) == 0:
                 return await self._finish_fn()
@@ -116,6 +121,14 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             if len(errors) == 0:
                 return await self._finish_fn()
 
+            if errors.get("base") == "session_expired":
+                # MFA session is single use, so start over at the login step
+                return self.async_show_form(
+                    step_id="auth",
+                    data_schema=vol.Schema(_get_auth_schema(self._data)),
+                    errors=errors,
+                )
+
         return self.async_show_form(
             step_id="mfa_auth",
             data_schema=vol.Schema(_get_mfa_schema(user_input)),
@@ -131,6 +144,12 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 )
 
             await self.hass.async_add_executor_job(response_to_mfa_challenge)
+
+            if self._cognito.device_key is None:
+                # Miku no longer issues remembered-device keys; rely on the
+                # refresh token instead of device auth.
+                _LOGGER.debug("async_step_mfa_auth: No device key, skipping")
+                return {}
 
             # Register 2FA device
             _LOGGER.debug(
@@ -149,10 +168,21 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return {}
         except self._cognito.client.exceptions.CodeMismatchException:
             return {"base": "invalid_mfa_code"}
+        except (
+            self._cognito.client.exceptions.ExpiredCodeException,
+            self._cognito.client.exceptions.NotAuthorizedException,
+        ):
+            _LOGGER.debug("async_step_mfa_auth: MFA session expired or reused")
+            return {"base": "session_expired"}
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("async_step_mfa_auth: Unexpected MFA error")
+            return {"base": "unknown"}
 
     def _update_data(self):
         self._data[CONF_DEVICE_GROUP_KEY] = self._cognito.device_group_key
         self._data[CONF_DEVICE_KEY] = self._cognito.device_key
+        self._data[CONF_REFRESH_TOKEN] = self._cognito.refresh_token
+        self._data[CONF_COGNITO_USERNAME] = self._cognito.username
 
     async def _create_entry(self):
         self._update_data()

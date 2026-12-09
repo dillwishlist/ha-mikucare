@@ -23,7 +23,8 @@
       "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
       "invalid_mfa_code": "Invalid Multifactor Auth Code",
       "timeout_connect": "[%key:common::config_flow::error::timeout_connect%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "session_expired": "Code expired or already used. Sign in again to get a new code."
     }
   },
   "entity": {
