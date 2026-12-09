@@ -9,14 +9,15 @@
 
 [![hacs][hacsbadge]][hacs]
 [![Project Maintenance][maintenance-shield]][user_profile]
-[![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
 
 [![Community Forum][forum-shield]][forum]
 
-> [!CAUTION]
-> This repository is no longer maintained. I do not own a miku anymore so I cannot test the repository.
->
-> Looking for contributors to take over the repository.
+Maintained fork of [amosyuen/ha-mikucare](https://github.com/amosyuen/ha-mikucare), updated for current Home Assistant releases.
+
+## Requirements
+
+- Home Assistant 2024.11 or newer
+- A Miku account (the email and password you use in the Miku app)
 
 ## Functionality
 
@@ -24,7 +25,7 @@ This integration gives basic functionality for the Miku Care baby monitors.
 
 ### Sensors
 
-These sensors are added for each device are updated every minute.
+These sensors are added for each device. Analytics arrive over a cloud websocket about once a minute; device status is polled every minute.
 
 | Sensor          | Description                                   |
 | --------------- | --------------------------------------------- |
@@ -36,9 +37,17 @@ These sensors are added for each device are updated every minute.
 | sound_avg       | Average sound level (non-standard units)      |
 | sound_max       | Max sound level (non-standard units)          |
 | sound_min       | Min sound level (non-standard units)          |
-| sound_state     | `none`, `music`, `streaming`                  |
+| speaker_state   | `none`, `music`, `streaming`                  |
 | state           | `away`, `movement`, `no_movement`, `sleeping` |
 | temperature     | Temperature (°C)                              |
+| algorithm_state | Raw algorithm state reported by the device    |
+| crib_state      | Raw crib state reported by the device         |
+
+### Switches
+
+| Switch | Description                                          |
+| ------ | ---------------------------------------------------- |
+| power  | On when the monitor is active, off when in standby   |
 
 {% if not installed %}
 
@@ -47,17 +56,14 @@ These sensors are added for each device are updated every minute.
 ### HACS
 
 1. Install [HACS](https://hacs.xyz/)
-2. Go to HACS "Integrations >" section
-3. Click 3 dots in top right
-4. Click "Custom repositories"
-5. Add repository https://github.com/dillwishlist/ha-mikucare with category `Integration`
-6. In the lower right click "+ Explore & Download repositories"
-7. Search for "Miku Care" and add it
-   - HA Restart is not needed since it is configured in UI config flow
-8. In the Home Assistant (HA) UI go to "Configuration"
-9. Click "Integrations"
-10. Click "+ Add Integration"
-11. Search for "Miku Care"
+2. Open HACS, click the 3 dots in the top right, then "Custom repositories"
+3. Add repository https://github.com/dillwishlist/ha-mikucare with type `Integration`
+4. Search HACS for "Miku Care" and download it
+5. Restart Home Assistant
+6. Go to Settings → Devices & Services
+7. Click "+ Add Integration"
+8. Search for "Miku Care" and sign in with your Miku account
+9. If Miku sends an SMS code, enter it on the next screen
 
 ### Manual
 
@@ -67,18 +73,19 @@ These sensors are added for each device are updated every minute.
 4. Download _all_ the files from the `custom_components/mikucare/` directory (folder) in this repository.
 5. Place the files you downloaded in the new directory (folder) you created.
 6. Restart Home Assistant
-7. In the Home Assistant (HA) UI go to "Configuration"
-8. Click "Integrations"
-9. Click "+ Add Integration"
-10. Search for "Miku Care"
+7. Go to Settings → Devices & Services
+8. Click "+ Add Integration"
+9. Search for "Miku Care" and sign in with your Miku account
 
 {% endif %}
 
 ## Contributions are welcome!
 
-If you want to contribute to this please read the [Contribution guidelines](https://github.com/amosyuen/ha-mikucare/blob/master/CONTRIBUTING.md)
+If you want to contribute to this please read the [Contribution guidelines](https://github.com/dillwishlist/ha-mikucare/blob/main/CONTRIBUTING.md)
 
 ## Credits
+
+Original integration by [@amosyuen](https://github.com/amosyuen).
 
 This project was generated from [@oncleben31](https://github.com/oncleben31)'s [Home Assistant Custom Component Cookiecutter](https://github.com/oncleben31/cookiecutter-homeassistant-custom-component) template.
 
@@ -89,18 +96,16 @@ Code template was mainly taken from [@Ludeeus](https://github.com/ludeeus)'s [in
 [integration_blueprint]: https://github.com/custom-components/integration_blueprint
 [black]: https://github.com/psf/black
 [black-shield]: https://img.shields.io/badge/code%20style-black-000000.svg?style=for-the-badge
-[buymecoffee]: https://paypal.me/amosyuen
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[commits-shield]: https://img.shields.io/github/commit-activity/y/amosyuen/ha-mikucare.svg?style=for-the-badge
-[commits]: https://github.com/amosyuen/ha-mikucare/commits/main
+[commits-shield]: https://img.shields.io/github/commit-activity/y/dillwishlist/ha-mikucare.svg?style=for-the-badge
+[commits]: https://github.com/dillwishlist/ha-mikucare/commits/main
 [hacs]: https://hacs.xyz
-[hacsbadge]: https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge
+[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
 [forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
 [forum]: https://community.home-assistant.io/
-[license-shield]: https://img.shields.io/github/license/amosyuen/ha-mikucare.svg?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/badge/maintainer-%40amosyuen-blue.svg?style=for-the-badge
+[license-shield]: https://img.shields.io/github/license/dillwishlist/ha-mikucare.svg?style=for-the-badge
+[maintenance-shield]: https://img.shields.io/badge/maintainer-%40dillwishlist-blue.svg?style=for-the-badge
 [pre-commit]: https://github.com/pre-commit/pre-commit
 [pre-commit-shield]: https://img.shields.io/badge/pre--commit-enabled-brightgreen?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/amosyuen/ha-mikucare.svg?style=for-the-badge
-[releases]: https://github.com/amosyuen/ha-mikucare/releases
-[user_profile]: https://github.com/amosyuen
+[releases-shield]: https://img.shields.io/github/release/dillwishlist/ha-mikucare.svg?style=for-the-badge
+[releases]: https://github.com/dillwishlist/ha-mikucare/releases
+[user_profile]: https://github.com/dillwishlist
