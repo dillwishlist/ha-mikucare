@@ -198,11 +198,29 @@ async def test_stale_readings_are_cleared(hass: HomeAssistant, coordinator, cloc
     assert state(hass, "sensor", "breaths") == "unknown"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="A null device poll leaves data None and breaks later updates: "
-    "https://github.com/dillwishlist/ha-mikucare/issues/26",
-)
+async def test_null_device_poll_fails_update(
+    hass: HomeAssistant, coordinator, mock_api
+):
+    mock_api.get_device.side_effect = [None]
+
+    await refresh(hass, coordinator)
+
+    assert not coordinator.last_update_success
+    assert coordinator.data is not None
+    assert state(hass, "binary_sensor", "power") == STATE_UNAVAILABLE
+
+
+async def test_message_after_null_device_poll(
+    hass: HomeAssistant, coordinator, mock_api
+):
+    mock_api.get_device.side_effect = [None]
+    await refresh(hass, coordinator)
+
+    await receive_analytics(hass, coordinator)
+
+    assert state(hass, "sensor", "breaths") == "32"
+
+
 async def test_recovers_after_null_device(
     hass: HomeAssistant, coordinator, mock_api, device
 ):
