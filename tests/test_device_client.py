@@ -120,6 +120,9 @@ async def test_old_connection_closing_keeps_new_one(client, api):
     api.session.ws_connect.side_effect = [old, new]
     await client.connect()
     old_task = client.task
+    # A real ws_connect waits on the network, so the first reader starts
+    # before the second connection opens
+    await settle()
     await client.connect()
 
     await old.queue.put(None)
