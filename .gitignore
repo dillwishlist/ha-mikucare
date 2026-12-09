@@ -5,3 +5,6 @@ pythonenv*
 venv
 .venv
 .DS_Store
+
+# Local Miku/Cognito credentials
+tokens.json

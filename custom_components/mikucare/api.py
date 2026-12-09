@@ -7,6 +7,7 @@ from datetime import timedelta
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .cognito import login as cognito_login
+from .exceptions import ApiException
 from .exceptions import AuthException
 from .pycognito import Cognito
 
@@ -44,7 +45,8 @@ class MikuCareApi:
             method="post",
             payload={"cognitoToken": self.cognito.id_token},
         )
-        _LOGGER.debug("login: Miku user=%s", user)
+        # The response holds the Miku API token: never log its values
+        _LOGGER.debug("login: Miku login ok, response fields=%s", sorted(user))
 
         self.access_token = user["token"]
         return user
@@ -133,6 +135,6 @@ class MikuCareApi:
                 path,
                 json,
             )
-            raise Exception(f"{context} {method} {path}:\n{json}")
+            raise ApiException(f"{context} {method} {path}:\n{json}")
 
         return json

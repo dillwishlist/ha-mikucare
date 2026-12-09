@@ -13,7 +13,6 @@ from .exceptions import MFAChallengeException
 from .exceptions import TokenVerificationException
 
 _LOGGER = logging.getLogger(__name__)
-_LOGGER.setLevel(logging.DEBUG)
 
 
 def cognito_to_dict(attr_list, attr_map=None):
