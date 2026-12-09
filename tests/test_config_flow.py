@@ -349,6 +349,8 @@ async def test_reauth_username_case_is_ignored(
     await hass.async_block_till_done()
 
     assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_USERNAME] == USERNAME
+    cognito.create.assert_called_once_with(USERNAME)
 
 
 async def test_reauth_form_prefills_username(
