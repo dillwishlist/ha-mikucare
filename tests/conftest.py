@@ -6,14 +6,13 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-from homeassistant.const import CONF_PASSWORD
-from homeassistant.const import CONF_USERNAME
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.mikucare.const import CONF_COGNITO_USERNAME
 from custom_components.mikucare.const import CONF_DEVICE_PASSWORD
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
 from custom_components.mikucare.const import DOMAIN
+from homeassistant.const import CONF_PASSWORD
+from homeassistant.const import CONF_USERNAME
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 DEVICE_ID = "device-1"
 
@@ -65,9 +64,7 @@ def mock_cognito() -> Generator[MagicMock]:
     cognito = MagicMock()
     cognito.refresh_token = ENTRY_DATA[CONF_REFRESH_TOKEN]
     cognito.username = ENTRY_DATA[CONF_COGNITO_USERNAME]
-    with patch(
-        "custom_components.mikucare.create_cognito", return_value=cognito
-    ):
+    with patch("custom_components.mikucare.create_cognito", return_value=cognito):
         yield cognito
 
 

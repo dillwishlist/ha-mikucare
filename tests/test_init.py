@@ -1,10 +1,9 @@
 """Tests for Miku Care setup and unload."""
+from custom_components.mikucare.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-
-from custom_components.mikucare.const import DOMAIN
 
 from .conftest import DEVICE_ID
 
