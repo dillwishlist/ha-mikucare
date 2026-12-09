@@ -47,7 +47,10 @@ def mock_cognito() -> Generator[MagicMock]:
     cognito = make_cognito()
     cognito.refresh_token = ENTRY_DATA[CONF_REFRESH_TOKEN]
     cognito.username = ENTRY_DATA[CONF_COGNITO_USERNAME]
-    with patch("custom_components.mikucare.create_cognito", return_value=cognito):
+    with patch(
+        "custom_components.mikucare.create_cognito", return_value=cognito
+    ) as create:
+        cognito.create = create
         yield cognito
 
 
