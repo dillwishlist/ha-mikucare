@@ -6,12 +6,12 @@ https://github.com/amosyuen/ha-mikucare
 """
 import asyncio
 import logging
-from typing import Any
+from functools import partial
 
-import homeassistant.components as components
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_USERNAME
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -27,8 +27,8 @@ from .const import DOMAIN
 from .coordinator import MikuCareDeviceUpdateCoordinator
 
 PLATFORMS = [
-    components.sensor.DOMAIN,
-    components.switch.DOMAIN,
+    Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -36,20 +36,25 @@ _LOGGER: logging.Logger = logging.getLogger(__package__)
 
 async def async_create_data(
     hass: HomeAssistant,
-    config_data: dict[str:Any],
+    config_entry: ConfigEntry,
 ):
+    config_data = config_entry.data
     username = config_data.get(CONF_USERNAME)
     password = config_data.get(CONF_PASSWORD)
     device_group_key = config_data.get(CONF_DEVICE_GROUP_KEY)
     device_key = config_data.get(CONF_DEVICE_KEY)
     device_password = config_data.get(CONF_DEVICE_PASSWORD)
-    _LOGGER.debug("async_create_data: config_data %s", config_data)
+    _LOGGER.debug("async_create_data: username %s", username)
     session = async_get_clientsession(hass)
 
-    cognito = create_cognito(
-        username=username,
-        device_group_key=device_group_key,
-        device_key=device_key,
+    # boto3 client creation does blocking file I/O, keep it off the event loop
+    cognito = await hass.async_add_executor_job(
+        partial(
+            create_cognito,
+            username=username,
+            device_group_key=device_group_key,
+            device_key=device_key,
+        )
     )
 
     api = MikuCareApi(cognito, session, password, device_password)
@@ -60,10 +65,11 @@ async def async_create_data(
     device_coordinators = []
     futures = []
     for device in devices:
-        coordinator = MikuCareDeviceUpdateCoordinator(hass, api, device)
+        coordinator = MikuCareDeviceUpdateCoordinator(hass, config_entry, api, device)
         device_coordinators.append(coordinator)
         futures.append(asyncio.create_task(coordinator.connect()))
-    await asyncio.wait(futures)
+    if futures:
+        await asyncio.wait(futures)
 
     return {
         DATA_API: api,
@@ -76,26 +82,18 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
     if hass.data.get(DOMAIN) is None:
         hass.data.setdefault(DOMAIN, {})
 
-    data = await async_create_data(hass, config_entry.data)
+    data = await async_create_data(hass, config_entry)
     hass.data[DOMAIN][config_entry.entry_id] = data
 
-    for platform in PLATFORMS:
-        hass.async_add_job(
-            hass.config_entries.async_forward_entry_setup(config_entry, platform)
-        )
+    await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     coordinators = hass.data[DOMAIN][config_entry.entry_id][DATA_COORDINATORS]
-    unloaded = all(
-        await asyncio.gather(
-            *[
-                hass.config_entries.async_forward_entry_unload(config_entry, platform)
-                for platform in PLATFORMS
-            ]
-        )
+    unloaded = await hass.config_entries.async_unload_platforms(
+        config_entry, PLATFORMS
     )
     if unloaded:
         await asyncio.gather(

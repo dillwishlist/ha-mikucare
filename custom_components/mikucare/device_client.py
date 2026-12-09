@@ -37,7 +37,7 @@ class MikuCareDeviceClient:
         except Exception as exc:
             raise WebSocketConnectionException() from exc
         self.task = self.loop.create_task(self._process_messages())
-        self.task.add_done_callback(self._on_close)
+        self.task.add_done_callback(self._on_task_done)
         await self._on_open()
 
     async def disconnect(self):
@@ -73,6 +73,14 @@ class MikuCareDeviceClient:
 
     async def _on_error(self, error: str = "Unspecified") -> None:
         _LOGGER.debug("_on_error: device=%s, error=%s", self._device_id, error)
+
+    def _on_task_done(self, task: asyncio.Task) -> None:
+        # Socket closed by the server. Clear state so the coordinator's next
+        # poll reconnects. Ignore tasks replaced by a newer connection.
+        if task is self.task:
+            _LOGGER.debug("_on_task_done: device=%s", self._device_id)
+            self.socket = None
+            self.task = None
 
     async def _on_close(self, future="") -> None:
         _LOGGER.debug("_on_close: device=%s", self._device_id)

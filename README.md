@@ -50,7 +50,7 @@ These sensors are added for each device are updated every minute.
 2. Go to HACS "Integrations >" section
 3. Click 3 dots in top right
 4. Click "Custom repositories"
-5. Add repository https://github.com/amosyuen/ha-mikucare with category `Integration`
+5. Add repository https://github.com/dillwishlist/ha-mikucare with category `Integration`
 6. In the lower right click "+ Explore & Download repositories"
 7. Search for "Miku Care" and add it
    - HA Restart is not needed since it is configured in UI config flow
