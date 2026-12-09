@@ -142,7 +142,8 @@ async def test_error_form_keeps_username_but_not_password(hass: HomeAssistant, c
 async def test_expired_code_form_does_not_contain_stored_password(
     hass: HomeAssistant, cognito, config_entry
 ):
-    # During reauth the flow holds the stored password from the entry
+    # The expired-code form is rebuilt from the flow's saved data, which
+    # holds the password (stored on reauth, then the one just typed)
     config_entry.add_to_hass(hass)
     result = await config_entry.start_reauth_flow(hass)
     cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
