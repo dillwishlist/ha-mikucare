@@ -40,7 +40,8 @@ def cognito() -> Generator[MagicMock]:
     cognito.username = "new-cognito-user"
     with patch(
         "custom_components.mikucare.config_flow.create_cognito", return_value=cognito
-    ):
+    ) as create:
+        cognito.create = create
         yield cognito
 
 
@@ -191,6 +192,8 @@ async def test_expired_sms_code_restarts_login(hass: HomeAssistant, cognito, err
     result = await submit(hass, result, CREDENTIALS)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    # A used or expired MFA session cannot be reused: login starts over
+    assert cognito.create.call_count == 2
 
 
 async def test_reauth_updates_entry_and_reloads(
@@ -212,5 +215,82 @@ async def test_reauth_updates_entry_and_reloads(
     assert result["reason"] == "reauth_successful"
     assert config_entry.data[CONF_PASSWORD] == "new-password"
     assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
+    assert config_entry.data[CONF_COGNITO_USERNAME] == "new-cognito-user"
     assert config_entry.data[CONF_DEVICE_PASSWORD] == ENTRY_DATA[CONF_DEVICE_PASSWORD]
     mock_setup_entry.assert_called_once()
+
+
+async def test_reauth_reloads_entry(hass: HomeAssistant, cognito, config_entry):
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        result = await submit(hass, result, CREDENTIALS)
+
+    assert result["reason"] == "reauth_successful"
+    reload.assert_awaited_once_with(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [(NotAuthorizedException(), "invalid_auth"), (RuntimeError(), "unknown")],
+)
+async def test_reauth_error_then_recovers(
+    hass: HomeAssistant, cognito, config_entry, error, reason
+):
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+    cognito.authenticate.side_effect = error
+
+    result = await submit(hass, result, CREDENTIALS)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+    assert result["errors"] == {"base": reason}
+
+    cognito.authenticate.side_effect = None
+    result = await submit(hass, result, CREDENTIALS)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
+
+
+async def test_reauth_with_sms_code(hass: HomeAssistant, cognito, config_entry):
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+    cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
+
+    result = await submit(hass, result, CREDENTIALS)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa_auth"
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    cognito.respond_to_sms_mfa_challenge.assert_called_once_with("123456")
+    assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Reauth does not check the account: "
+    "https://github.com/dillwishlist/ha-mikucare/issues/24",
+)
+async def test_reauth_as_other_account_aborts(
+    hass: HomeAssistant, cognito, config_entry
+):
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+
+    result = await submit(
+        hass, result, {CONF_USERNAME: "other@example.com", CONF_PASSWORD: "pw"}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] != "reauth_successful"
+    assert config_entry.data[CONF_USERNAME] == USERNAME
