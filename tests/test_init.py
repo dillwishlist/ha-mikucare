@@ -1,20 +1,26 @@
 """Tests for Miku Care setup and unload."""
+from unittest.mock import patch
+
 import pytest
 from aiohttp import ClientError
 from botocore.exceptions import BotoCoreError
 from botocore.exceptions import ClientError as BotoClientError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.const import CONF_USERNAME
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .common import entity_id
 from .const import DEVICE_ACTIVE
 from .const import DEVICE_ID
 from .const import ENTRY_DATA
 from custom_components.mikucare.const import CONF_COGNITO_USERNAME
+from custom_components.mikucare.const import CONF_DEVICE_GROUP_KEY
+from custom_components.mikucare.const import CONF_DEVICE_KEY
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
 from custom_components.mikucare.const import DOMAIN
 from custom_components.mikucare.exceptions import ApiException
@@ -52,13 +58,35 @@ async def test_setup_and_unload(
 
 
 async def test_setup_uses_stored_tokens(
-    hass: HomeAssistant, config_entry, mock_cognito, mock_api, mock_client_cls
+    hass: HomeAssistant, mock_cognito, mock_api, mock_client_cls
 ):
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            **ENTRY_DATA,
+            CONF_DEVICE_KEY: "device-key",
+            CONF_DEVICE_GROUP_KEY: "device-group-key",
+        },
+    )
     await setup(hass, config_entry)
 
     kwargs = mock_cognito.create.call_args.kwargs
     assert kwargs["username"] == ENTRY_DATA[CONF_COGNITO_USERNAME]
     assert kwargs["refresh_token"] == ENTRY_DATA[CONF_REFRESH_TOKEN]
+    assert kwargs["device_key"] == "device-key"
+    assert kwargs["device_group_key"] == "device-group-key"
+
+
+async def test_entry_without_cognito_username_uses_username(
+    hass: HomeAssistant, mock_cognito, mock_api, mock_client_cls
+):
+    data = {k: v for k, v in ENTRY_DATA.items() if k != CONF_COGNITO_USERNAME}
+    config_entry = MockConfigEntry(domain=DOMAIN, data=data)
+
+    await setup(hass, config_entry)
+
+    kwargs = mock_cognito.create.call_args.kwargs
+    assert kwargs["username"] == ENTRY_DATA[CONF_USERNAME]
 
 
 @pytest.mark.parametrize(
@@ -136,11 +164,12 @@ async def test_rotated_tokens_are_saved(
 async def test_unchanged_tokens_leave_entry_alone(
     hass: HomeAssistant, config_entry, mock_cognito, mock_api, mock_client_cls
 ):
-    data = config_entry.data
+    config_entry.add_to_hass(hass)
 
-    await setup(hass, config_entry)
+    with patch.object(hass.config_entries, "async_update_entry") as update_entry:
+        await setup(hass, config_entry)
 
-    assert config_entry.data is data
+    update_entry.assert_not_called()
 
 
 async def test_legacy_power_switch_is_removed(

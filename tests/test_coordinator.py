@@ -126,6 +126,18 @@ async def test_failed_poll_makes_entities_unavailable(
     assert state(hass, "sensor", "breaths") == STATE_UNAVAILABLE
 
 
+async def test_message_after_failed_poll_restores_entities(
+    hass: HomeAssistant, coordinator, mock_api
+):
+    mock_api.get_device.side_effect = ApiException("cloud error")
+    await refresh(hass, coordinator)
+
+    await receive_analytics(hass, coordinator)
+
+    assert coordinator.last_update_success
+    assert state(hass, "sensor", "breaths") == "32"
+
+
 async def test_expired_token_logs_in_again(
     hass: HomeAssistant, coordinator, mock_api, device
 ):
