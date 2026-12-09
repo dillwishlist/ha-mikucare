@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_USERNAME
@@ -119,6 +120,41 @@ async def test_login_error_shows_form_then_recovers(
     result = await submit(hass, result, CREDENTIALS)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+def field_default(result, name: str):
+    for key in result["data_schema"].schema:
+        if key == name:
+            return key.default() if callable(key.default) else key.default
+    raise AssertionError(f"No {name} field")
+
+
+async def test_error_form_keeps_username_but_not_password(hass: HomeAssistant, cognito):
+    cognito.authenticate.side_effect = NotAuthorizedException()
+
+    result = await submit(hass, await start_flow(hass), CREDENTIALS)
+
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert field_default(result, CONF_USERNAME) == USERNAME
+    assert field_default(result, CONF_PASSWORD) is vol.UNDEFINED
+
+
+async def test_expired_code_form_does_not_contain_stored_password(
+    hass: HomeAssistant, cognito, config_entry
+):
+    # The expired-code form is rebuilt from the flow's saved data, which
+    # holds the password (stored on reauth, then the one just typed)
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+    cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
+    result = await submit(hass, result, CREDENTIALS)
+    cognito.respond_to_sms_mfa_challenge.side_effect = ExpiredCodeException()
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+
+    assert result["errors"] == {"base": "session_expired"}
+    assert field_default(result, CONF_USERNAME) == USERNAME
+    assert field_default(result, CONF_PASSWORD) is vol.UNDEFINED
 
 
 async def test_same_account_twice_aborts(hass: HomeAssistant, cognito, config_entry):
