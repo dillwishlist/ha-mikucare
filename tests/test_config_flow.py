@@ -1,0 +1,220 @@
+"""Tests for the Miku Care config flow."""
+from collections.abc import Generator
+from unittest.mock import AsyncMock
+from unittest.mock import MagicMock
+from unittest.mock import patch
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.const import CONF_PASSWORD
+from homeassistant.const import CONF_USERNAME
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from .common import CodeMismatchException
+from .common import ExpiredCodeException
+from .common import make_cognito
+from .common import NotAuthorizedException
+from .common import UserNotFoundException
+from .const import ENTRY_DATA
+from custom_components.mikucare.config_flow import CONF_MFA_CODE
+from custom_components.mikucare.const import CONF_COGNITO_USERNAME
+from custom_components.mikucare.const import CONF_DEVICE_GROUP_KEY
+from custom_components.mikucare.const import CONF_DEVICE_KEY
+from custom_components.mikucare.const import CONF_DEVICE_PASSWORD
+from custom_components.mikucare.const import CONF_REFRESH_TOKEN
+from custom_components.mikucare.const import DOMAIN
+from custom_components.mikucare.pycognito.exceptions import SMSMFAChallengeException
+
+USERNAME = ENTRY_DATA[CONF_USERNAME]
+CREDENTIALS = {CONF_USERNAME: USERNAME, CONF_PASSWORD: "password"}
+
+
+@pytest.fixture
+def cognito() -> Generator[MagicMock]:
+    """The Cognito the flow creates. Login succeeds unless a test changes it."""
+    cognito = make_cognito()
+    cognito.device_group_key = None
+    cognito.device_key = None
+    cognito.refresh_token = "new-refresh-token"
+    cognito.username = "new-cognito-user"
+    with patch(
+        "custom_components.mikucare.config_flow.create_cognito", return_value=cognito
+    ):
+        yield cognito
+
+
+@pytest.fixture(autouse=True)
+def mock_setup_entry() -> Generator[AsyncMock]:
+    """Stop entries created by the flow from setting up for real."""
+    with patch(
+        "custom_components.mikucare.async_setup_entry", return_value=True
+    ) as setup_entry:
+        yield setup_entry
+
+
+async def start_flow(hass: HomeAssistant):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+    assert result["errors"] == {}
+    return result
+
+
+async def submit(hass: HomeAssistant, result, user_input):
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+
+
+async def to_mfa_step(hass: HomeAssistant, cognito):
+    cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
+    result = await submit(hass, await start_flow(hass), CREDENTIALS)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa_auth"
+    return result
+
+
+async def test_login_creates_entry(hass: HomeAssistant, cognito, mock_setup_entry):
+    result = await submit(hass, await start_flow(hass), CREDENTIALS)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == USERNAME
+    assert result["result"].unique_id == USERNAME
+    data = result["data"]
+    assert data[CONF_USERNAME] == USERNAME
+    assert data[CONF_PASSWORD] == "password"
+    assert data[CONF_REFRESH_TOKEN] == "new-refresh-token"
+    assert data[CONF_COGNITO_USERNAME] == "new-cognito-user"
+    assert data[CONF_DEVICE_KEY] is None
+    assert data[CONF_DEVICE_GROUP_KEY] is None
+    assert isinstance(data[CONF_DEVICE_PASSWORD], str)
+    assert data[CONF_DEVICE_PASSWORD]
+    cognito.authenticate.assert_called_once_with(password="password")
+    await hass.async_block_till_done()
+    mock_setup_entry.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (NotAuthorizedException(), "invalid_auth"),
+        (UserNotFoundException(), "invalid_auth"),
+        (RuntimeError("boom"), "unknown"),
+    ],
+)
+async def test_login_error_shows_form_then_recovers(
+    hass: HomeAssistant, cognito, error, reason
+):
+    cognito.authenticate.side_effect = error
+
+    result = await submit(hass, await start_flow(hass), CREDENTIALS)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+    assert result["errors"] == {"base": reason}
+
+    cognito.authenticate.side_effect = None
+    result = await submit(hass, result, CREDENTIALS)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_same_account_twice_aborts(hass: HomeAssistant, cognito, config_entry):
+    config_entry.add_to_hass(hass)
+
+    result = await submit(hass, await start_flow(hass), CREDENTIALS)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    cognito.authenticate.assert_not_called()
+
+
+async def test_sms_code_creates_entry(hass: HomeAssistant, cognito):
+    result = await to_mfa_step(hass, cognito)
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    cognito.respond_to_sms_mfa_challenge.assert_called_once_with("123456")
+    cognito.confirm_device.assert_not_called()
+
+
+async def test_sms_code_with_device_key_confirms_device(hass: HomeAssistant, cognito):
+    result = await to_mfa_step(hass, cognito)
+    cognito.device_key = "device-key"
+    cognito.device_group_key = "device-group-key"
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    data = result["data"]
+    assert data[CONF_DEVICE_KEY] == "device-key"
+    assert data[CONF_DEVICE_GROUP_KEY] == "device-group-key"
+    cognito.confirm_device.assert_called_once()
+    kwargs = cognito.confirm_device.call_args.kwargs
+    assert kwargs["device_password"] == data[CONF_DEVICE_PASSWORD]
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [(CodeMismatchException(), "invalid_mfa_code"), (RuntimeError(), "unknown")],
+)
+async def test_bad_sms_code_asks_again(hass: HomeAssistant, cognito, error, reason):
+    result = await to_mfa_step(hass, cognito)
+    cognito.respond_to_sms_mfa_challenge.side_effect = error
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "000000"})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa_auth"
+    assert result["errors"] == {"base": reason}
+
+    cognito.respond_to_sms_mfa_challenge.side_effect = None
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize("error", [ExpiredCodeException(), NotAuthorizedException()])
+async def test_expired_sms_code_restarts_login(hass: HomeAssistant, cognito, error):
+    result = await to_mfa_step(hass, cognito)
+    cognito.respond_to_sms_mfa_challenge.side_effect = error
+
+    result = await submit(hass, result, {CONF_MFA_CODE: "123456"})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+    assert result["errors"] == {"base": "session_expired"}
+
+    cognito.authenticate.side_effect = None
+    result = await submit(hass, result, CREDENTIALS)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_reauth_updates_entry_and_reloads(
+    hass: HomeAssistant, cognito, config_entry, mock_setup_entry
+):
+    config_entry.add_to_hass(hass)
+
+    result = await config_entry.start_reauth_flow(hass)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+
+    result = await submit(
+        hass, result, {CONF_USERNAME: USERNAME, CONF_PASSWORD: "new-password"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_PASSWORD] == "new-password"
+    assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
+    assert (
+        config_entry.data[CONF_DEVICE_PASSWORD] == ENTRY_DATA[CONF_DEVICE_PASSWORD]
+    )
+    mock_setup_entry.assert_called_once()
