@@ -27,7 +27,7 @@ from custom_components.mikucare.exceptions import ApiException
 from custom_components.mikucare.exceptions import WebSocketConnectionException
 
 
-async def setup(hass: HomeAssistant, config_entry) -> None:
+async def setup_integration(hass: HomeAssistant, config_entry) -> None:
     if hass.config_entries.async_get_entry(config_entry.entry_id) is None:
         config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
@@ -37,7 +37,7 @@ async def setup(hass: HomeAssistant, config_entry) -> None:
 async def test_setup_and_unload(
     hass: HomeAssistant, config_entry, mock_api, mock_client_cls
 ):
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.LOADED
     mock_api.login.assert_awaited_once()
@@ -68,7 +68,7 @@ async def test_setup_uses_stored_tokens(
             CONF_DEVICE_GROUP_KEY: "device-group-key",
         },
     )
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     kwargs = mock_cognito.create.call_args.kwargs
     assert kwargs["username"] == ENTRY_DATA[CONF_COGNITO_USERNAME]
@@ -83,7 +83,7 @@ async def test_entry_without_cognito_username_uses_username(
     data = {k: v for k, v in ENTRY_DATA.items() if k != CONF_COGNITO_USERNAME}
     config_entry = MockConfigEntry(domain=DOMAIN, data=data)
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     kwargs = mock_cognito.create.call_args.kwargs
     assert kwargs["username"] == ENTRY_DATA[CONF_USERNAME]
@@ -104,7 +104,7 @@ async def test_cloud_errors_retry_setup(
 ):
     mock_api.login.side_effect = error
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
@@ -114,7 +114,7 @@ async def test_device_list_error_retries_setup(
 ):
     mock_api.list_devices.side_effect = ApiException("cloud error")
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
@@ -124,7 +124,7 @@ async def test_auth_failure_starts_reauth(
 ):
     mock_api.login.side_effect = ConfigEntryAuthFailed("SMS MFA code needed")
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
@@ -143,7 +143,7 @@ async def test_websocket_failure_does_not_fail_setup(
 
     mock_client_cls.side_effect = failing_client
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert "WebSocket connect failed" in caplog.text
@@ -155,7 +155,7 @@ async def test_rotated_tokens_are_saved(
     mock_cognito.refresh_token = "rotated-refresh-token"
     mock_cognito.username = "rotated-user"
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert config_entry.data[CONF_REFRESH_TOKEN] == "rotated-refresh-token"
     assert config_entry.data[CONF_COGNITO_USERNAME] == "rotated-user"
@@ -167,7 +167,7 @@ async def test_unchanged_tokens_leave_entry_alone(
     config_entry.add_to_hass(hass)
 
     with patch.object(hass.config_entries, "async_update_entry") as update_entry:
-        await setup(hass, config_entry)
+        await setup_integration(hass, config_entry)
 
     update_entry.assert_not_called()
 
@@ -181,7 +181,7 @@ async def test_legacy_power_switch_is_removed(
         "switch", DOMAIN, f"{DEVICE_ID}_power", config_entry=config_entry
     )
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert registry.async_get(switch.entity_id) is None
     assert entity_id(hass, "binary_sensor", "power") is not None
@@ -193,7 +193,7 @@ async def test_each_device_gets_entities(
     second = {**DEVICE_ACTIVE, "deviceId": "device-2", "subjectName": "Twin"}
     mock_api.list_devices.side_effect = lambda: [dict(DEVICE_ACTIVE), second]
 
-    await setup(hass, config_entry)
+    await setup_integration(hass, config_entry)
 
     assert len(mock_client_cls.clients) == 2
     assert entity_id(hass, "binary_sensor", "power") is not None
