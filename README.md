@@ -43,11 +43,14 @@ These sensors are added for each device. Analytics arrive over a cloud websocket
 | algorithm_state | Raw algorithm state reported by the device    |
 | crib_state      | Raw crib state reported by the device         |
 
-### Switches
+### Binary sensors
 
-| Switch | Description                                          |
-| ------ | ---------------------------------------------------- |
-| power  | On when the monitor is active, off when in standby   |
+| Binary sensor | Description                                        |
+| ------------- | -------------------------------------------------- |
+| power         | On when the monitor is active, off when in standby |
+
+> Before 1.2.0, `power` was a read-only `switch`. The old switch entities are
+> removed automatically; update automations to use `binary_sensor.*_power`.
 
 {% if not installed %}
 
