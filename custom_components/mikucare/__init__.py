@@ -17,6 +17,7 @@ from homeassistant.const import CONF_USERNAME
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import MikuCareApi
@@ -34,8 +35,8 @@ from .coordinator import MikuCareDeviceUpdateCoordinator
 from .exceptions import BaseMikuCareException
 
 PLATFORMS = [
+    Platform.BINARY_SENSOR,
     Platform.SENSOR,
-    Platform.SWITCH,
 ]
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -125,9 +126,19 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
         raise ConfigEntryNotReady(f"Miku cloud unavailable: {err}") from err
     hass.data[DOMAIN][config_entry.entry_id] = data
 
+    _async_remove_legacy_switches(hass, config_entry)
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
     return True
+
+
+def _async_remove_legacy_switches(hass: HomeAssistant, config_entry: ConfigEntry):
+    # Power was a read-only switch before 1.2.0; it is now a binary_sensor
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+        if entity.domain == Platform.SWITCH:
+            _LOGGER.info("Removing legacy power switch %s", entity.entity_id)
+            registry.async_remove(entity.entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:

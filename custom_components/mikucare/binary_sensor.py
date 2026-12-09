@@ -1,7 +1,8 @@
 """Miku Care."""
 import logging
 
-from homeassistant.components.switch import SwitchEntity
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 from homeassistant.core import HomeAssistant
@@ -21,15 +22,16 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][entry.entry_id]
     coordinators = data[DATA_COORDINATORS]
 
-    entities = []
-    for coordinator in coordinators:
-        entities.append(MikuCareDeviceSwitch(coordinator=coordinator))
+    async_add_entities(
+        MikuCareDevicePowerSensor(coordinator=coordinator)
+        for coordinator in coordinators
+    )
 
-    async_add_entities(entities)
 
+class MikuCareDevicePowerSensor(MikuCareCoordinatorEntity, BinarySensorEntity):
+    """Miku Care device power (on when not in standby)."""
 
-class MikuCareDeviceSwitch(MikuCareCoordinatorEntity, SwitchEntity):
-    """Miku Care Device Switch."""
+    _attr_device_class = BinarySensorDeviceClass.POWER
 
     def __init__(
         self,
@@ -53,10 +55,6 @@ class MikuCareDeviceSwitch(MikuCareCoordinatorEntity, SwitchEntity):
         if data is None:
             return None
         return data.power
-
-    @callback
-    async def async_on_demand_update(self):
-        await self.coordinator.async_request_refresh()
 
     @callback
     def _handle_coordinator_update(self) -> None:
