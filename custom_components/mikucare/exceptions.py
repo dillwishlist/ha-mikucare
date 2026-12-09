@@ -9,5 +9,9 @@ class AuthException(BaseMikuCareException):
     """Miku auth exception."""
 
 
+class ApiException(BaseMikuCareException):
+    """Miku API returned an error response."""
+
+
 class WebSocketConnectionException(BaseMikuCareException):
     """Web socket connection exception."""
