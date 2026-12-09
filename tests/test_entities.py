@@ -48,8 +48,10 @@ async def test_entities_belong_to_one_device(
 ):
     await setup(hass, config_entry)
 
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, DEVICE_ID)})
-    assert device is not None
+    (device,) = dr.async_entries_for_config_entry(
+        dr.async_get(hass), config_entry.entry_id
+    )
+    assert (DOMAIN, DEVICE_ID) in device.identifiers
     assert device.name == "Baby Miku"
     assert device.manufacturer == "Miku"
     assert device.model == "MIKU-2"
