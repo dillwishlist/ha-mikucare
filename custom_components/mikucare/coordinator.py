@@ -1,6 +1,7 @@
 """Miku Care Coordinator"""
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
@@ -54,6 +55,8 @@ class MikuCareDeviceData:
     ) -> None:
         # Analytics
         self.analytics_update_time = datetime.fromtimestamp(0)
+        # Local monotonic receive time: immune to DST and device clock skew
+        self.analytics_received: float | None = None
         self.breaths = None
         self.humidity = None
         self.state = None
@@ -79,6 +82,7 @@ class MikuCareDeviceData:
             data = {}
 
         self.analytics_update_time = datetime.fromtimestamp(data.get("time", 0))
+        self.analytics_received = time.monotonic() if data else None
         self.breaths = data.get("bpm")
         self.humidity = data.get("humid")
         state = data.get("state")
@@ -113,7 +117,12 @@ class MikuCareDeviceData:
         self.update_from_rnd_data({})
 
     def analytics_stale(self) -> bool:
-        return datetime.now() - self.analytics_update_time > ANALYTICS_MAX_AGE
+        return self.analytics_age() > ANALYTICS_MAX_AGE
+
+    def analytics_age(self) -> timedelta:
+        if self.analytics_received is None:
+            return timedelta.max
+        return timedelta(seconds=time.monotonic() - self.analytics_received)
 
     def update_from_rnd_data(
         self,
@@ -178,8 +187,7 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
             # We should get analytics data every minute, close and reopen client if no data for 2 minutes
             if (
                 self.client.socket is not None
-                and datetime.now() - self.data.analytics_update_time
-                > timedelta(minutes=2)
+                and self.data.analytics_age() > timedelta(minutes=2)
             ):
                 _LOGGER.debug(
                     "_async_update_data: Analytics data is more than 2 minutes old. Closing client."
