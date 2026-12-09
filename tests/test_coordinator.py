@@ -9,6 +9,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 
 from .common import entity_id
+from .common import ws_message
 from .const import DEVICE_ID
 from .const import DEVICE_STANDBY
 from custom_components.mikucare.const import DATA_COORDINATORS
@@ -18,13 +19,6 @@ from custom_components.mikucare.exceptions import AuthException
 from custom_components.mikucare.exceptions import WebSocketConnectionException
 
 ANALYTICS_EVENT = {"time": 1_700_000_000, "bpm": 32, "state": "breathing"}
-
-
-def ws_message(topic: str, event: dict, msg_type=WSMsgType.TEXT) -> MagicMock:
-    message = MagicMock()
-    message.type = msg_type
-    message.json.return_value = {"topic": topic, "event": event}
-    return message
 
 
 @pytest.fixture

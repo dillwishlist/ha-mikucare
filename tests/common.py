@@ -1,6 +1,7 @@
 """Shared test helpers for Miku Care tests."""
 from unittest.mock import MagicMock
 
+from aiohttp import WSMsgType
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -46,3 +47,11 @@ def make_cognito() -> MagicMock:
     exceptions.CodeMismatchException = CodeMismatchException
     exceptions.ExpiredCodeException = ExpiredCodeException
     return cognito
+
+
+def ws_message(topic: str, event: dict, msg_type=WSMsgType.TEXT) -> MagicMock:
+    """A WebSocket message as the device client hands it to callbacks."""
+    message = MagicMock()
+    message.type = msg_type
+    message.json.return_value = {"topic": topic, "event": event}
+    return message
