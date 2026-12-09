@@ -4,7 +4,6 @@ import math
 from datetime import datetime
 from datetime import timedelta
 
-import async_timeout
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .cognito import login as cognito_login
@@ -58,7 +57,7 @@ class MikuCareApi:
         if end is None:
             end = datetime.now()
         if start is None:
-            start = end - timedelta(minute=1)
+            start = end - timedelta(minutes=1)
         response = await self._http(
             context="list_analytics",
             path=f"devices/{device_id}/analytics",
@@ -90,7 +89,7 @@ class MikuCareApi:
 
     async def _http(self, context, path, method="get", params=None, payload=None):
         try:
-            async with async_timeout.timeout(TIMEOUT):
+            async with asyncio.timeout(TIMEOUT):
                 response = await getattr(self.session, method)(
                     f"{BASE_URL}/{path}",
                     headers=self.get_headers(),

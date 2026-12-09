@@ -35,7 +35,7 @@ SENSORS = [
         ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
         ATTR_DEVICE_CLASS: SensorDeviceClass.HUMIDITY,
         "native_unit_of_measurement": "%",
-        "native_precision": 0,
+        "suggested_display_precision": 0,
     },
     {
         "key": "illuminance_avg",
@@ -58,17 +58,17 @@ SENSORS = [
     {
         "key": "sound_avg",
         ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
-        "native_precision": 0,
+        "suggested_display_precision": 0,
     },
     {
         "key": "sound_max",
         ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
-        "native_precision": 0,
+        "suggested_display_precision": 0,
     },
     {
         "key": "sound_min",
         ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
-        "native_precision": 0,
+        "suggested_display_precision": 0,
     },
     {"key": "speaker_state", "translation_key": "speaker_state"},
     {"key": "state", "translation_key": "state"},
@@ -77,7 +77,7 @@ SENSORS = [
         ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT,
         ATTR_DEVICE_CLASS: SensorDeviceClass.TEMPERATURE,
         "native_unit_of_measurement": "°C",
-        "native_precision": 0,
+        "suggested_display_precision": 0,
     },
 ]
 

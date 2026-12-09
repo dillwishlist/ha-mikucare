@@ -45,7 +45,6 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for Miku Care."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
     reauth_entry: ConfigEntry = None
 
     def __init__(self):
@@ -74,7 +73,9 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
 
-            self._cognito = create_cognito(self._data.get(CONF_USERNAME))
+            self._cognito = await self.hass.async_add_executor_job(
+                create_cognito, self._data.get(CONF_USERNAME)
+            )
             try:
 
                 def login():

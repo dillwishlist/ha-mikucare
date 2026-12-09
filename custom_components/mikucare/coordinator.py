@@ -8,6 +8,7 @@ from typing import Any
 
 from aiohttp import WSMessage
 from aiohttp import WSMsgType
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -119,6 +120,7 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: ConfigEntry,
         api: MikuCareApi,
         device,
     ) -> None:
@@ -137,6 +139,7 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=f"{DOMAIN}-device-{device_id}",
             update_interval=timedelta(minutes=1),
         )

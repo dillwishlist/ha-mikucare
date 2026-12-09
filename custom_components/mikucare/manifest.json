@@ -1,12 +1,16 @@
 {
   "domain": "mikucare",
   "name": "Miku Care",
-  "codeowners": ["@amosyuen"],
+  "codeowners": [
+    "@dillwishlist"
+  ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/amosyuen/ha-mikucare",
-  "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/amosyuen/ha-mikucare/issues",
-  "requirements": ["boto3>=1.26.59"],
-  "version": "1.0.4"
+  "documentation": "https://github.com/dillwishlist/ha-mikucare",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/dillwishlist/ha-mikucare/issues",
+  "requirements": [
+    "boto3>=1.26.59"
+  ],
+  "version": "1.1.0"
 }
