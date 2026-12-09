@@ -56,9 +56,12 @@ These sensors are added for each device. Analytics arrive over a cloud websocket
 
 - If the Miku cloud can't be reached, entities show **unavailable** rather
   than their last value.
+- If the cloud reports the monitor itself as offline (unplugged or off
+  Wi-Fi), its entities also show **unavailable**. Before 1.2.1 they showed
+  `unknown`.
 - Readings older than 3 minutes are cleared to `unknown`, and readings are
-  also cleared while the monitor is in standby or offline. `state` never
-  keeps reporting `sleeping` after the data stops.
+  also cleared while the monitor is in standby. `state` never keeps
+  reporting `sleeping` after the data stops.
 - If the cloud is down when Home Assistant starts, the integration shows
   "Retrying setup" and connects once the cloud is reachable again.
 
@@ -99,7 +102,9 @@ debounce `state` (for example, a template binary sensor with `delay_on` and
 ## Troubleshooting
 
 - **Asked for an SMS code again:** Home Assistant shows a re-authentication
-  prompt under Settings → Devices & Services. Sign in and enter the new code.
+  prompt under Settings → Devices & Services. Sign in with the same Miku
+  account and enter the new code. Signing in as a different account is
+  refused; add it as a new integration instead.
 - **Debug logs:** add this to `configuration.yaml` and restart. Logs do not
   include tokens or passwords, but check them before posting publicly.
 
