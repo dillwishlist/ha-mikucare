@@ -2,7 +2,7 @@
 Custom integration to integrate Miku Care with Home Assistant.
 
 For more details about this integration, please refer to
-https://github.com/amosyuen/ha-mikucare
+https://github.com/dillwishlist/ha-mikucare
 """
 import asyncio
 import logging

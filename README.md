@@ -39,9 +39,9 @@ These sensors are added for each device. Analytics arrive over a cloud websocket
 | sound_min       | Min sound level (non-standard units)          |
 | speaker_state   | `none`, `music`, `streaming`                  |
 | state           | `away`, `movement`, `no_movement`, `sleeping` |
-| temperature     | Temperature (°C)                              |
-| algorithm_state | Raw algorithm state reported by the device    |
-| crib_state      | Raw crib state reported by the device         |
+| temperature     | Temperature (shown in your HA unit system)    |
+| algorithm_state | Raw algorithm state (`unknown` on some units) |
+| crib_state      | Raw crib state (`unknown` on some units)      |
 
 ### Binary sensors
 
@@ -51,6 +51,20 @@ These sensors are added for each device. Analytics arrive over a cloud websocket
 
 > Before 1.2.0, `power` was a read-only `switch`. The old switch entities are
 > removed automatically; update automations to use `binary_sensor.*_power`.
+
+### Availability
+
+- If the Miku cloud can't be reached, entities show **unavailable** rather
+  than their last value.
+- Readings older than 3 minutes are cleared to `unknown`, and readings are
+  also cleared while the monitor is in standby or offline. `state` never
+  keeps reporting `sleeping` after the data stops.
+- If the cloud is down when Home Assistant starts, the integration shows
+  "Retrying setup" and connects once the cloud is reachable again.
+
+For sleep automations, treat `unavailable`/`unknown` as "no change", and
+debounce `state` (for example, a template binary sensor with `delay_on` and
+`delay_off`), so short moves and outages don't end a sleep.
 
 {% if not installed %}
 
@@ -81,6 +95,19 @@ These sensors are added for each device. Analytics arrive over a cloud websocket
 9. Search for "Miku Care" and sign in with your Miku account
 
 {% endif %}
+
+## Troubleshooting
+
+- **Asked for an SMS code again:** Home Assistant shows a re-authentication
+  prompt under Settings → Devices & Services. Sign in and enter the new code.
+- **Debug logs:** add this to `configuration.yaml` and restart. Logs do not
+  include tokens or passwords, but check them before posting publicly.
+
+  ```yaml
+  logger:
+    logs:
+      custom_components.mikucare: debug
+  ```
 
 ## Contributions are welcome!
 
