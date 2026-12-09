@@ -55,6 +55,19 @@ async def test_second_failure_is_raised(api):
     with pytest.raises(AuthException):
         await async_call_with_retry(api, func, ["d1"])
 
+    api.login.assert_awaited_once()
+    assert func.await_count == 2
+
+
+async def test_second_timeout_is_raised(api):
+    func = AsyncMock(side_effect=[asyncio.TimeoutError(), asyncio.TimeoutError()])
+
+    with pytest.raises(asyncio.TimeoutError):
+        await async_call_with_retry(api, func, ["d1"])
+
+    api.login.assert_not_awaited()
+    assert func.await_count == 2
+
 
 async def test_other_errors_are_not_retried(api):
     func = AsyncMock(side_effect=ApiException("boom"))

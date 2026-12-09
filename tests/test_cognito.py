@@ -61,6 +61,7 @@ async def test_failed_refresh_falls_back_to_password(cognito):
 
     await login(cognito, "password", "device-password")
 
+    cognito.renew_access_token.assert_called_once()
     cognito.authenticate.assert_called_once_with("password")
 
 
@@ -83,6 +84,13 @@ async def test_sms_challenge_needs_reauth(cognito):
     cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
 
     with pytest.raises(ConfigEntryAuthFailed):
+        await login(cognito, "password", "device-password")
+
+
+async def test_unexpected_login_error_is_raised(cognito):
+    cognito.authenticate.side_effect = ValueError("boom")
+
+    with pytest.raises(ValueError):
         await login(cognito, "password", "device-password")
 
 

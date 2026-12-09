@@ -26,7 +26,7 @@ ANALYTICS = {
     "soundState": 1,
 }
 
-LIVE_FIELDS = [
+ANALYTICS_FIELDS = [
     "breaths",
     "humidity",
     "state",
@@ -38,9 +38,8 @@ LIVE_FIELDS = [
     "sound_max",
     "sound_min",
     "speaker_state",
-    "algorithm_state",
-    "crib_state",
 ]
+LIVE_FIELDS = [*ANALYTICS_FIELDS, "algorithm_state", "crib_state"]
 
 
 @pytest.fixture
@@ -109,8 +108,9 @@ def test_empty_analytics_clears_fields(clock, payload):
     data.update_from_analytics_data(payload)
 
     assert data.analytics_received is None
-    assert data.breaths is None
-    assert data.state is None
+    assert data.analytics_update_time.timestamp() == 0
+    for field in ANALYTICS_FIELDS:
+        assert getattr(data, field) is None
 
 
 def test_rnd_data_fields_are_mapped():

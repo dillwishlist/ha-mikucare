@@ -1,7 +1,7 @@
 """Tests for the Miku cloud HTTP API client."""
 import asyncio
+import time
 from datetime import datetime
-from datetime import timedelta
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -155,8 +155,8 @@ async def test_list_analytics_defaults_to_last_minute(api, session):
     await api.list_analytics("d1")
 
     params = session.get.call_args.kwargs["params"]
-    span = params["until"] - params["from"]
-    assert timedelta(seconds=span) in (timedelta(seconds=60), timedelta(seconds=61))
+    assert params["until"] - params["from"] in (60, 61)
+    assert abs(params["until"] - time.time()) <= 2
 
 
 @pytest.mark.parametrize("error", [NotAuthorizedException, UserNotFoundException])
@@ -165,6 +165,14 @@ async def test_call_cognito_bad_credentials_needs_reauth(api, error):
         raise error()
 
     with pytest.raises(ConfigEntryAuthFailed):
+        await api._call_cognito(fail, [])
+
+
+async def test_call_cognito_other_errors_are_not_wrapped(api):
+    def fail():
+        raise ValueError("boom")
+
+    with pytest.raises(ValueError):
         await api._call_cognito(fail, [])
 
 
