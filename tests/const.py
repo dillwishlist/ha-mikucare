@@ -1,12 +1,11 @@
 """Shared test data for Miku Care tests."""
 import copy
 
-from homeassistant.const import CONF_PASSWORD
-from homeassistant.const import CONF_USERNAME
-
 from custom_components.mikucare.const import CONF_COGNITO_USERNAME
 from custom_components.mikucare.const import CONF_DEVICE_PASSWORD
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
+from homeassistant.const import CONF_PASSWORD
+from homeassistant.const import CONF_USERNAME
 
 DEVICE_ID = "device-1"
 
