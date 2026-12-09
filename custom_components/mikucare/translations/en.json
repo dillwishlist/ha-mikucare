@@ -23,7 +23,8 @@
       "invalid_auth": "Invalid authentication",
       "invalid_mfa_code": "Invalid Multifactor Auth Code",
       "timeout_connect": "Timeout establishing connection",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "session_expired": "Code expired or already used. Sign in again to get a new code."
     }
   },
   "entity": {

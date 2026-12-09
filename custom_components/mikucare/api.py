@@ -17,8 +17,16 @@ TIMEOUT = 60
 
 
 class MikuCareApi:
-    def __init__(self, cognito: Cognito, session, password: str, device_password: str):
+    def __init__(
+        self,
+        cognito: Cognito,
+        session,
+        password: str,
+        device_password: str,
+        on_login=None,
+    ):
         self.cognito = cognito
+        self._on_login = on_login
         self.session = session
         self.access_token = None
 
@@ -27,6 +35,8 @@ class MikuCareApi:
 
     async def login(self):
         await cognito_login(self.cognito, self._password, self._device_password)
+        if self._on_login is not None:
+            self._on_login()
         _LOGGER.debug("login: Miku log in")
         user = await self._http(
             context="login",
