@@ -10,6 +10,7 @@ from functools import partial
 
 from aiohttp import ClientError
 from botocore.exceptions import BotoCoreError
+from botocore.exceptions import ClientError as BotoClientError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_USERNAME
@@ -114,10 +115,12 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
         data = await async_create_data(hass, config_entry)
     except (
         BaseMikuCareException,
+        BotoClientError,
         BotoCoreError,
         ClientError,
         TimeoutError,
     ) as err:
+        # Auth errors were already raised as ConfigEntryAuthFailed.
         # Cloud or network unavailable: let HA retry setup with backoff
         raise ConfigEntryNotReady(f"Miku cloud unavailable: {err}") from err
     hass.data[DOMAIN][config_entry.entry_id] = data

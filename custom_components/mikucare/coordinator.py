@@ -6,19 +6,21 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
+from aiohttp import ClientError
 from aiohttp import WSMessage
 from aiohttp import WSMsgType
+from botocore.exceptions import BotoCoreError
+from botocore.exceptions import ClientError as BotoClientError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from aiohttp import ClientError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api import MikuCareApi
 from .const import DOMAIN
 from .device_client import MikuCareDeviceClient
-from .exceptions import ApiException
 from .exceptions import AuthException
+from .exceptions import BaseMikuCareException
 
 
 ALGO_STATE_MAP = {}
@@ -160,7 +162,13 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
             device = await async_call_with_retry(
                 self.api, self.api.get_device, [self.device["deviceId"]]
             )
-        except (ApiException, ClientError, TimeoutError) as err:
+        except (
+            BaseMikuCareException,
+            BotoClientError,
+            BotoCoreError,
+            ClientError,
+            TimeoutError,
+        ) as err:
             raise UpdateFailed(f"Miku device poll failed: {err}") from err
         if device is None:
             return None
