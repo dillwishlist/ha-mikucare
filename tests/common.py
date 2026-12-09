@@ -1,6 +1,21 @@
 """Shared test helpers for Miku Care tests."""
 from unittest.mock import MagicMock
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .const import DEVICE_ID
+from custom_components.mikucare.const import DOMAIN
+
+
+def entity_id(
+    hass: HomeAssistant, platform: str, key: str, device_id: str = DEVICE_ID
+) -> str | None:
+    """Find an entity by unique ID: entity IDs vary across HA versions."""
+    return er.async_get(hass).async_get_entity_id(
+        platform, DOMAIN, f"{device_id}_{key}"
+    )
+
 
 class NotAuthorizedException(Exception):
     """Stands in for the boto3 Cognito client exception."""
