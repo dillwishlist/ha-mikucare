@@ -64,9 +64,7 @@ async def start_flow(hass: HomeAssistant):
 
 
 async def submit(hass: HomeAssistant, result, user_input):
-    return await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input
-    )
+    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
 
 
 async def to_mfa_step(hass: HomeAssistant, cognito):
@@ -214,7 +212,5 @@ async def test_reauth_updates_entry_and_reloads(
     assert result["reason"] == "reauth_successful"
     assert config_entry.data[CONF_PASSWORD] == "new-password"
     assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
-    assert (
-        config_entry.data[CONF_DEVICE_PASSWORD] == ENTRY_DATA[CONF_DEVICE_PASSWORD]
-    )
+    assert config_entry.data[CONF_DEVICE_PASSWORD] == ENTRY_DATA[CONF_DEVICE_PASSWORD]
     mock_setup_entry.assert_called_once()
