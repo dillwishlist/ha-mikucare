@@ -7,6 +7,7 @@ from datetime import timedelta
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .cognito import login as cognito_login
+from .exceptions import ApiException
 from .exceptions import AuthException
 from .pycognito import Cognito
 
@@ -134,6 +135,6 @@ class MikuCareApi:
                 path,
                 json,
             )
-            raise Exception(f"{context} {method} {path}:\n{json}")
+            raise ApiException(f"{context} {method} {path}:\n{json}")
 
         return json
