@@ -44,9 +44,8 @@ class MikuCareDeviceSwitch(MikuCareCoordinatorEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        if self.coordinator.data is None:
-            return False
-        return True
+        # Respect failed coordinator updates instead of showing old data
+        return super().available and self.coordinator.data is not None
 
     @property
     def is_on(self):
