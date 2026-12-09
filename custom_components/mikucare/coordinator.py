@@ -16,6 +16,7 @@ from .api import MikuCareApi
 from .const import DOMAIN
 from .device_client import MikuCareDeviceClient
 from .exceptions import AuthException
+from .exceptions import WebSocketConnectionException
 
 
 ALGO_STATE_MAP = {}
@@ -26,6 +27,10 @@ SPEAKER_STATE_MAP = {
     1: "music",
     2: "streaming",
 }
+
+# Analytics arrive about once a minute over the WebSocket. Older data is
+# cleared rather than reported as current.
+ANALYTICS_MAX_AGE = timedelta(minutes=3)
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -97,11 +102,18 @@ class MikuCareDeviceData:
 
         if data.get("connectionStatus") == "connected":
             self.power = data.get("state", {}).get("standbyMode") == "inactive"
-            if not self.power:
-                # Set analytics to None
-                self.update_from_analytics_data({})
         else:
             self.power = None
+        if not self.power:
+            # In standby or offline: no live readings to report
+            self.clear_live_data()
+
+    def clear_live_data(self) -> None:
+        self.update_from_analytics_data({})
+        self.update_from_rnd_data({})
+
+    def analytics_stale(self) -> bool:
+        return datetime.now() - self.analytics_update_time > ANALYTICS_MAX_AGE
 
     def update_from_rnd_data(
         self,
@@ -174,8 +186,15 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
                 )
                 await self.client.disconnect()
             if self.client.socket is None:
-                # Rec-connect web-socket if not in standby
-                await self.connect()
+                # Re-connect web-socket if not in standby
+                try:
+                    await self.connect()
+                except WebSocketConnectionException as err:
+                    # Keep the device poll result; retry on the next poll
+                    _LOGGER.warning("Miku WebSocket reconnect failed: %s", err)
+            if self.data.analytics_stale():
+                _LOGGER.debug("_async_update_data: Clearing stale analytics data")
+                self.data.clear_live_data()
         return self.data
 
     async def _message_callback(self, message: WSMessage):
