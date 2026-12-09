@@ -13,5 +13,5 @@
     "boto3>=1.26.59",
     "python-jose>=3.3.0"
   ],
-  "version": "1.1.1"
+  "version": "1.2.0"
 }
