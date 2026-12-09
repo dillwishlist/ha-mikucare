@@ -152,10 +152,7 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 return {}
 
             # Register 2FA device
-            _LOGGER.debug(
-                "async_step_mfa_auth: Confirming device device_key=%s",
-                self._cognito.device_key,
-            )
+            _LOGGER.debug("async_step_mfa_auth: Confirming device")
 
             def confirm_device():
                 self._cognito.confirm_device(

@@ -44,7 +44,8 @@ class MikuCareApi:
             method="post",
             payload={"cognitoToken": self.cognito.id_token},
         )
-        _LOGGER.debug("login: Miku user=%s", user)
+        # The response holds the Miku API token: never log its values
+        _LOGGER.debug("login: Miku login ok, response fields=%s", sorted(user))
 
         self.access_token = user["token"]
         return user
