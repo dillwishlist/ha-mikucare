@@ -192,7 +192,8 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
         ) as err:
             raise UpdateFailed(f"Miku device poll failed: {err}") from err
         if device is None:
-            return None
+            # Keep the existing data object: callbacks and later polls use it
+            raise UpdateFailed("Miku device poll returned no device")
 
         self.device = device
         self.data.update_from_device(device)
