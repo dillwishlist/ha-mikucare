@@ -6,16 +6,17 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from homeassistant.const import CONF_USERNAME
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from .common import make_cognito
+from .const import DEVICE_ACTIVE
+from .const import ENTRY_DATA
 from custom_components.mikucare.api import MikuCareApi
 from custom_components.mikucare.const import CONF_COGNITO_USERNAME
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
 from custom_components.mikucare.const import DOMAIN
 from custom_components.mikucare.device_client import MikuCareDeviceClient
-from homeassistant.const import CONF_USERNAME
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from .const import DEVICE_ACTIVE
-from .const import ENTRY_DATA
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +44,7 @@ def device() -> dict:
 @pytest.fixture
 def mock_cognito() -> Generator[MagicMock]:
     """Replace Cognito creation at setup: boto3 is never called."""
-    cognito = MagicMock()
+    cognito = make_cognito()
     cognito.refresh_token = ENTRY_DATA[CONF_REFRESH_TOKEN]
     cognito.username = ENTRY_DATA[CONF_COGNITO_USERNAME]
     with patch("custom_components.mikucare.create_cognito", return_value=cognito):
