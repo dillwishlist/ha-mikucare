@@ -24,7 +24,8 @@
       "invalid_mfa_code": "Invalid Multifactor Auth Code",
       "timeout_connect": "[%key:common::config_flow::error::timeout_connect%]",
       "unknown": "[%key:common::config_flow::error::unknown%]",
-      "session_expired": "Code expired or already used. Sign in again to get a new code."
+      "session_expired": "Code expired or already used. Sign in again to get a new code.",
+      "wrong_account": "This is a different Miku account. Sign in with the account this integration was set up with."
     }
   },
   "entity": {

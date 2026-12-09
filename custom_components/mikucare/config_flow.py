@@ -44,6 +44,11 @@ def _get_mfa_schema(data: dict[str:Any]):
     }
 
 
+def _same_account(username: str, other: str) -> bool:
+    # Miku sign-in emails are not case sensitive
+    return username.strip().casefold() == other.strip().casefold()
+
+
 class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for Miku Care."""
 
@@ -69,6 +74,17 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
+            if self.reauth_entry is not None:
+                stored = self.reauth_entry.data.get(CONF_USERNAME, "")
+                if not _same_account(user_input[CONF_USERNAME], stored):
+                    # Reauth must not switch the entry to a different account
+                    return self.async_show_form(
+                        step_id="auth",
+                        data_schema=vol.Schema(_get_auth_schema(self._data)),
+                        errors={"base": "wrong_account"},
+                    )
+                # Keep the stored spelling: Cognito hashes the exact username
+                user_input = {**user_input, CONF_USERNAME: stored}
             self._data.update(user_input)
 
             if self._init:
@@ -108,7 +124,7 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="auth",
-            data_schema=vol.Schema(_get_auth_schema(user_input)),
+            data_schema=vol.Schema(_get_auth_schema(user_input or self._data)),
             errors=errors,
         )
 

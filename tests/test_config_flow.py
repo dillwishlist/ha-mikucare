@@ -312,12 +312,7 @@ async def test_reauth_with_sms_code(hass: HomeAssistant, cognito, config_entry):
     assert config_entry.data[CONF_REFRESH_TOKEN] == "new-refresh-token"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Reauth does not check the account: "
-    "https://github.com/dillwishlist/ha-mikucare/issues/24",
-)
-async def test_reauth_as_other_account_aborts(
+async def test_reauth_as_other_account_is_refused(
     hass: HomeAssistant, cognito, config_entry
 ):
     config_entry.add_to_hass(hass)
@@ -327,6 +322,43 @@ async def test_reauth_as_other_account_aborts(
         hass, result, {CONF_USERNAME: "other@example.com", CONF_PASSWORD: "pw"}
     )
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] != "reauth_successful"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "auth"
+    assert result["errors"] == {"base": "wrong_account"}
+    assert field_default(result, CONF_USERNAME) == USERNAME
+    cognito.authenticate.assert_not_called()
     assert config_entry.data[CONF_USERNAME] == USERNAME
+
+    result = await submit(hass, result, CREDENTIALS)
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+
+
+async def test_reauth_username_case_is_ignored(
+    hass: HomeAssistant, cognito, config_entry
+):
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reauth_flow(hass)
+
+    result = await submit(
+        hass,
+        result,
+        {CONF_USERNAME: f" {USERNAME.upper()} ", CONF_PASSWORD: "password"},
+    )
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_USERNAME] == USERNAME
+    cognito.create.assert_called_once_with(USERNAME)
+
+
+async def test_reauth_form_prefills_username(
+    hass: HomeAssistant, cognito, config_entry
+):
+    config_entry.add_to_hass(hass)
+
+    result = await config_entry.start_reauth_flow(hass)
+
+    assert field_default(result, CONF_USERNAME) == USERNAME
+    assert field_default(result, CONF_PASSWORD) is vol.UNDEFINED
