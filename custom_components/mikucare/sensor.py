@@ -8,7 +8,6 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_CLASS
-from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import callback
 from homeassistant.core import HomeAssistant
 
@@ -109,7 +108,6 @@ class MikuCareDeviceSensor(MikuCareCoordinatorEntity, SensorEntity):
         **params: dict[str:Any],
     ) -> None:
         self._key = key
-        self._attr_state = STATE_UNAVAILABLE
 
         device_id = coordinator.device["deviceId"]
         device_name = coordinator.device["subjectName"]
@@ -123,9 +121,8 @@ class MikuCareDeviceSensor(MikuCareCoordinatorEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        if self.coordinator.data is None:
-            return False
-        return True
+        # Respect failed coordinator updates instead of showing old data
+        return super().available and self.coordinator.data is not None
 
     @property
     def native_value(self) -> Any:

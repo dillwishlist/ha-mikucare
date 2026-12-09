@@ -1,6 +1,7 @@
 """Miku Care Coordinator"""
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
@@ -21,6 +22,7 @@ from .const import DOMAIN
 from .device_client import MikuCareDeviceClient
 from .exceptions import AuthException
 from .exceptions import BaseMikuCareException
+from .exceptions import WebSocketConnectionException
 
 
 ALGO_STATE_MAP = {}
@@ -31,6 +33,10 @@ SPEAKER_STATE_MAP = {
     1: "music",
     2: "streaming",
 }
+
+# Analytics arrive about once a minute over the WebSocket. Older data is
+# cleared rather than reported as current.
+ANALYTICS_MAX_AGE = timedelta(minutes=3)
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -54,6 +60,8 @@ class MikuCareDeviceData:
     ) -> None:
         # Analytics
         self.analytics_update_time = datetime.fromtimestamp(0)
+        # Local monotonic receive time: immune to DST and device clock skew
+        self.analytics_received: float | None = None
         self.breaths = None
         self.humidity = None
         self.state = None
@@ -79,6 +87,7 @@ class MikuCareDeviceData:
             data = {}
 
         self.analytics_update_time = datetime.fromtimestamp(data.get("time", 0))
+        self.analytics_received = time.monotonic() if data else None
         self.breaths = data.get("bpm")
         self.humidity = data.get("humid")
         state = data.get("state")
@@ -102,11 +111,23 @@ class MikuCareDeviceData:
 
         if data.get("connectionStatus") == "connected":
             self.power = data.get("state", {}).get("standbyMode") == "inactive"
-            if not self.power:
-                # Set analytics to None
-                self.update_from_analytics_data({})
         else:
             self.power = None
+        if not self.power:
+            # In standby or offline: no live readings to report
+            self.clear_live_data()
+
+    def clear_live_data(self) -> None:
+        self.update_from_analytics_data({})
+        self.update_from_rnd_data({})
+
+    def analytics_stale(self) -> bool:
+        return self.analytics_age() > ANALYTICS_MAX_AGE
+
+    def analytics_age(self) -> timedelta:
+        if self.analytics_received is None:
+            return timedelta.max
+        return timedelta(seconds=time.monotonic() - self.analytics_received)
 
     def update_from_rnd_data(
         self,
@@ -180,16 +201,22 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
             # We should get analytics data every minute, close and reopen client if no data for 2 minutes
             if (
                 self.client.socket is not None
-                and datetime.now() - self.data.analytics_update_time
-                > timedelta(minutes=2)
+                and self.data.analytics_age() > timedelta(minutes=2)
             ):
                 _LOGGER.debug(
                     "_async_update_data: Analytics data is more than 2 minutes old. Closing client."
                 )
                 await self.client.disconnect()
             if self.client.socket is None:
-                # Rec-connect web-socket if not in standby
-                await self.connect()
+                # Re-connect web-socket if not in standby
+                try:
+                    await self.connect()
+                except WebSocketConnectionException as err:
+                    # Keep the device poll result; retry on the next poll
+                    _LOGGER.warning("Miku WebSocket reconnect failed: %s", err)
+            if self.data.analytics_stale():
+                _LOGGER.debug("_async_update_data: Clearing stale analytics data")
+                self.data.clear_live_data()
         return self.data
 
     async def _message_callback(self, message: WSMessage):
