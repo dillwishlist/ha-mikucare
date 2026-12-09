@@ -143,9 +143,7 @@ def _async_remove_legacy_switches(hass: HomeAssistant, config_entry: ConfigEntry
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     coordinators = hass.data[DOMAIN][config_entry.entry_id][DATA_COORDINATORS]
-    unloaded = await hass.config_entries.async_unload_platforms(
-        config_entry, PLATFORMS
-    )
+    unloaded = await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
     if unloaded:
         await asyncio.gather(
             *[coordinator.disconnect() for coordinator in coordinators]

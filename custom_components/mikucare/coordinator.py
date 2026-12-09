@@ -199,9 +199,8 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
 
         if self.data.power:
             # We should get analytics data every minute, close and reopen client if no data for 2 minutes
-            if (
-                self.client.socket is not None
-                and self.data.analytics_age() > timedelta(minutes=2)
+            if self.client.socket is not None and self.data.analytics_age() > timedelta(
+                minutes=2
             ):
                 _LOGGER.debug(
                     "_async_update_data: Analytics data is more than 2 minutes old. Closing client."

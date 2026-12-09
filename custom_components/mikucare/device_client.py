@@ -35,9 +35,7 @@ class MikuCareDeviceClient:
                 heartbeat=60,
             )
         except Exception as exc:
-            raise WebSocketConnectionException(
-                f"{type(exc).__name__}: {exc}"
-            ) from exc
+            raise WebSocketConnectionException(f"{type(exc).__name__}: {exc}") from exc
         self.task = self.loop.create_task(self._process_messages())
         self.task.add_done_callback(self._on_task_done)
         await self._on_open()

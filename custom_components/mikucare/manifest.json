@@ -1,17 +1,12 @@
 {
   "domain": "mikucare",
   "name": "Miku Care",
-  "codeowners": [
-    "@dillwishlist"
-  ],
+  "codeowners": ["@dillwishlist"],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/dillwishlist/ha-mikucare",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/dillwishlist/ha-mikucare/issues",
-  "requirements": [
-    "boto3>=1.26.59",
-    "python-jose>=3.3.0"
-  ],
+  "requirements": ["boto3>=1.26.59", "python-jose>=3.3.0"],
   "version": "1.2.0"
 }
