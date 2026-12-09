@@ -31,7 +31,8 @@ def _get_auth_schema(data: dict[str:Any]):
         data = {}
     return {
         vol.Required(CONF_USERNAME, default=data.get(CONF_USERNAME, "")): str,
-        vol.Required(CONF_PASSWORD, default=data.get(CONF_PASSWORD, "")): str,
+        # Never send a password back to the browser as a form default
+        vol.Required(CONF_PASSWORD): str,
     }
 
 
