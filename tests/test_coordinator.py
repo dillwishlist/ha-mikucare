@@ -149,16 +149,37 @@ async def test_failed_poll_makes_entities_unavailable(
     assert state(hass, "sensor", "breaths") == STATE_UNAVAILABLE
 
 
-async def test_message_after_failed_poll_restores_entities(
-    hass: HomeAssistant, coordinator, mock_api
+async def test_message_after_failed_poll_keeps_entities_unavailable(
+    hass: HomeAssistant, coordinator, mock_api, device
 ):
     mock_api.get_device.side_effect = ApiException("cloud error")
     await refresh(hass, coordinator)
 
     await receive_analytics(hass, coordinator)
 
+    # Only a successful poll makes entities available again
+    assert not coordinator.last_update_success
+    assert coordinator.data.breaths == 32
+    assert state(hass, "sensor", "breaths") == STATE_UNAVAILABLE
+
+    mock_api.get_device.side_effect = lambda device_id: device
+    await refresh(hass, coordinator)
+
     assert coordinator.last_update_success
     assert state(hass, "sensor", "breaths") == "32"
+
+
+async def test_failed_polls_log_one_error(
+    hass: HomeAssistant, coordinator, mock_api, caplog
+):
+    mock_api.get_device.side_effect = ApiException("cloud error")
+
+    await refresh(hass, coordinator)
+    await receive_analytics(hass, coordinator)
+    await refresh(hass, coordinator)
+
+    errors = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1
 
 
 async def test_expired_token_logs_in_again(
@@ -247,7 +268,9 @@ async def test_message_after_null_device_poll(
 
     await receive_analytics(hass, coordinator)
 
-    assert state(hass, "sensor", "breaths") == "32"
+    # The data object survives, but entities wait for a successful poll
+    assert coordinator.data.breaths == 32
+    assert state(hass, "sensor", "breaths") == STATE_UNAVAILABLE
 
 
 async def test_recovers_after_null_device(
