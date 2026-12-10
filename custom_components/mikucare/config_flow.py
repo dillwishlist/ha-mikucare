@@ -3,6 +3,7 @@ import logging
 from typing import Any
 
 import voluptuous as vol
+from botocore.exceptions import BotoCoreError
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD
@@ -17,9 +18,11 @@ from .const import CONF_REFRESH_TOKEN
 from .const import DOMAIN
 from .pycognito import Cognito
 from .pycognito.aws_srp import AWSSRP
+from .pycognito.exceptions import ForceChangePasswordException
 from .pycognito.exceptions import (
     SMSMFAChallengeException,
 )
+from .pycognito.exceptions import SoftwareTokenMFAChallengeException
 
 CONF_MFA_CODE = "mfa_code"
 
@@ -38,6 +41,11 @@ def _get_mfa_schema():
     return {
         vol.Required(CONF_MFA_CODE): str,
     }
+
+
+def _throttle_errors(cognito: Cognito) -> tuple[type[Exception], ...]:
+    exceptions = cognito.client.exceptions
+    return (exceptions.TooManyRequestsException, exceptions.LimitExceededException)
 
 
 def _same_account(username: str, other: str) -> bool:
@@ -104,6 +112,15 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 self._cognito.client.exceptions.UserNotFoundException,
             ):
                 errors = {"base": "invalid_auth"}
+            except self._cognito.client.exceptions.PasswordResetRequiredException:
+                errors = {"base": "password_reset_required"}
+            except self._cognito.client.exceptions.UserNotConfirmedException:
+                errors = {"base": "user_not_confirmed"}
+            except _throttle_errors(self._cognito):
+                errors = {"base": "too_many_attempts"}
+            except BotoCoreError:
+                _LOGGER.debug("async_step_auth: Cannot connect to Miku")
+                errors = {"base": "cannot_connect"}
             except SMSMFAChallengeException:
                 _LOGGER.debug("async_step_auth: SMS MFA Challenge")
                 return self.async_show_form(
@@ -111,6 +128,13 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     data_schema=vol.Schema(_get_mfa_schema()),
                     errors=errors,
                 )
+            except SoftwareTokenMFAChallengeException:
+                errors = {"base": "unsupported_app_mfa"}
+            except ForceChangePasswordException:
+                errors = {"base": "unsupported_new_password"}
+            except NotImplementedError as err:
+                _LOGGER.warning("async_step_auth: %s", err)
+                errors = {"base": "unsupported_challenge"}
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("async_step_auth: Unexpected login error")
                 errors = {"base": "unknown"}
@@ -184,6 +208,11 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         ):
             _LOGGER.debug("async_step_mfa_auth: MFA session expired or reused")
             return {"base": "session_expired"}
+        except _throttle_errors(self._cognito):
+            return {"base": "too_many_attempts"}
+        except BotoCoreError:
+            _LOGGER.debug("async_step_mfa_auth: Cannot connect to Miku")
+            return {"base": "cannot_connect"}
         except Exception:  # noqa: BLE001
             _LOGGER.exception("async_step_mfa_auth: Unexpected MFA error")
             return {"base": "unknown"}

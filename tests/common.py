@@ -34,6 +34,22 @@ class ExpiredCodeException(Exception):
     """Stands in for the boto3 Cognito client exception."""
 
 
+class TooManyRequestsException(Exception):
+    """Stands in for the boto3 Cognito client exception."""
+
+
+class LimitExceededException(Exception):
+    """Stands in for the boto3 Cognito client exception."""
+
+
+class PasswordResetRequiredException(Exception):
+    """Stands in for the boto3 Cognito client exception."""
+
+
+class UserNotConfirmedException(Exception):
+    """Stands in for the boto3 Cognito client exception."""
+
+
 def make_cognito() -> MagicMock:
     """A fake Cognito whose client exposes real exception classes.
 
@@ -46,6 +62,10 @@ def make_cognito() -> MagicMock:
     exceptions.UserNotFoundException = UserNotFoundException
     exceptions.CodeMismatchException = CodeMismatchException
     exceptions.ExpiredCodeException = ExpiredCodeException
+    exceptions.TooManyRequestsException = TooManyRequestsException
+    exceptions.LimitExceededException = LimitExceededException
+    exceptions.PasswordResetRequiredException = PasswordResetRequiredException
+    exceptions.UserNotConfirmedException = UserNotConfirmedException
     return cognito
 
 

@@ -10,7 +10,8 @@ from .const import (
 )
 from .pycognito import Cognito
 from .pycognito.exceptions import DeviceSrpAuthChallengeException
-from .pycognito.exceptions import SMSMFAChallengeException
+from .pycognito.exceptions import ForceChangePasswordException
+from .pycognito.exceptions import MFAChallengeException
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -69,12 +70,21 @@ async def login(cognito: Cognito, password: str, device_password: str):
             # transient errors propagate so no unwanted SMS MFA code is sent.
             _LOGGER.debug("login: Refresh token rejected: %s", err)
 
+    # Every challenge ends in a reauth: the exceptions are raised "from None"
+    # so the Cognito challenge response (with its Session) is not logged
     try:
-        _LOGGER.debug("login: Log in")
-        await call_cognito(cognito, cognito.authenticate, [password])
-    except DeviceSrpAuthChallengeException:
-        _LOGGER.debug("login: Device SRP Auth")
-        await call_cognito(cognito, cognito.authenticate_device, [device_password])
-    except SMSMFAChallengeException as err:
-        _LOGGER.warning("async_create_data: SMS MFA code needed")
-        raise ConfigEntryAuthFailed("SMS MFA code needed") from err
+        try:
+            _LOGGER.debug("login: Log in")
+            await call_cognito(cognito, cognito.authenticate, [password])
+        except DeviceSrpAuthChallengeException:
+            _LOGGER.debug("login: Device SRP Auth")
+            await call_cognito(cognito, cognito.authenticate_device, [device_password])
+    except MFAChallengeException:
+        _LOGGER.warning("login: MFA code needed")
+        raise ConfigEntryAuthFailed("MFA code needed") from None
+    except ForceChangePasswordException:
+        _LOGGER.warning("login: Miku requires a new password")
+        raise ConfigEntryAuthFailed("New password required") from None
+    except NotImplementedError as err:
+        _LOGGER.warning("login: %s", err)
+        raise ConfigEntryAuthFailed("Unsupported sign-in challenge") from None

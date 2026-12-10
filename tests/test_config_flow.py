@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
+from botocore.exceptions import EndpointConnectionError
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_USERNAME
@@ -14,8 +15,12 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from .common import CodeMismatchException
 from .common import ExpiredCodeException
+from .common import LimitExceededException
 from .common import make_cognito
 from .common import NotAuthorizedException
+from .common import PasswordResetRequiredException
+from .common import TooManyRequestsException
+from .common import UserNotConfirmedException
 from .common import UserNotFoundException
 from .const import ENTRY_DATA
 from custom_components.mikucare.config_flow import CONF_MFA_CODE
@@ -25,7 +30,13 @@ from custom_components.mikucare.const import CONF_DEVICE_KEY
 from custom_components.mikucare.const import CONF_DEVICE_PASSWORD
 from custom_components.mikucare.const import CONF_REFRESH_TOKEN
 from custom_components.mikucare.const import DOMAIN
+from custom_components.mikucare.pycognito.exceptions import (
+    ForceChangePasswordException,
+)
 from custom_components.mikucare.pycognito.exceptions import SMSMFAChallengeException
+from custom_components.mikucare.pycognito.exceptions import (
+    SoftwareTokenMFAChallengeException,
+)
 
 USERNAME = ENTRY_DATA[CONF_USERNAME]
 CREDENTIALS = {CONF_USERNAME: USERNAME, CONF_PASSWORD: "password"}
@@ -102,6 +113,20 @@ async def test_login_creates_entry(hass: HomeAssistant, cognito, mock_setup_entr
     [
         (NotAuthorizedException(), "invalid_auth"),
         (UserNotFoundException(), "invalid_auth"),
+        (PasswordResetRequiredException(), "password_reset_required"),
+        (UserNotConfirmedException(), "user_not_confirmed"),
+        (TooManyRequestsException(), "too_many_attempts"),
+        (LimitExceededException(), "too_many_attempts"),
+        (
+            EndpointConnectionError(endpoint_url="https://example.invalid"),
+            "cannot_connect",
+        ),
+        (SoftwareTokenMFAChallengeException("totp", {}), "unsupported_app_mfa"),
+        (ForceChangePasswordException("new password"), "unsupported_new_password"),
+        (
+            NotImplementedError("The X challenge is not supported"),
+            "unsupported_challenge",
+        ),
         (RuntimeError("boom"), "unknown"),
     ],
 )
@@ -195,7 +220,16 @@ async def test_sms_code_with_device_key_confirms_device(hass: HomeAssistant, cog
 
 @pytest.mark.parametrize(
     ("error", "reason"),
-    [(CodeMismatchException(), "invalid_mfa_code"), (RuntimeError(), "unknown")],
+    [
+        (CodeMismatchException(), "invalid_mfa_code"),
+        (TooManyRequestsException(), "too_many_attempts"),
+        (LimitExceededException(), "too_many_attempts"),
+        (
+            EndpointConnectionError(endpoint_url="https://example.invalid"),
+            "cannot_connect",
+        ),
+        (RuntimeError(), "unknown"),
+    ],
 )
 async def test_bad_sms_code_asks_again(hass: HomeAssistant, cognito, error, reason):
     result = await to_mfa_step(hass, cognito)
