@@ -161,3 +161,37 @@ async def test_send_message(client, socket):
 async def test_send_without_socket_raises(client):
     with pytest.raises(WebSocketConnectionException):
         await client.send_message("hello")
+
+
+def text_message(payload) -> MagicMock:
+    message = MagicMock()
+    message.json.return_value = payload
+    return message
+
+
+async def test_message_logs_exclude_event_values(client, socket, caplog):
+    caplog.set_level("DEBUG")
+    client._message_callback.side_effect = [None, ValueError("SECRET-MARKER-123")]
+    await client.connect()
+
+    event = {"topic": "device-1/analytics", "event": {"temp": "SECRET-MARKER-123"}}
+    await socket.queue.put(text_message(event))
+    await socket.queue.put(text_message(event))
+    await settle()
+
+    assert "SECRET-MARKER-123" not in caplog.text
+    assert "topic=device-1/analytics event_keys=['temp']" in caplog.text
+    assert "Error processing message" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "payload", [["SECRET-MARKER-123"], {"event": "SECRET-MARKER-123"}]
+)
+async def test_message_description_handles_odd_shapes(client, socket, caplog, payload):
+    caplog.set_level("DEBUG")
+    await client.connect()
+
+    await socket.queue.put(text_message(payload))
+    await settle()
+
+    assert "SECRET-MARKER-123" not in caplog.text

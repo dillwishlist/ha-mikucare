@@ -179,3 +179,61 @@ async def test_call_cognito_other_errors_are_not_wrapped(api):
 
 async def test_call_cognito_returns_result(api):
     assert await api._call_cognito(lambda x: x * 2, [21]) == 42
+
+
+MARKER = "SECRET-MARKER-123"
+
+
+async def test_device_logs_exclude_payload_values(api, session, caplog):
+    caplog.set_level("DEBUG")
+    device = {
+        "deviceId": "d1",
+        "connectionStatus": "online",
+        "state": {"standbyMode": True, "wifiSsid": MARKER},
+        "mikuVersion": "1.2",
+        "owner": MARKER,
+    }
+    session.get.return_value = response({"devices": [device], "device": device})
+
+    await api.list_devices()
+    await api.get_device("d1")
+
+    assert MARKER not in caplog.text
+    assert "online" in caplog.text
+
+
+@pytest.mark.parametrize("device", [None, {"state": None}])
+async def test_device_log_tolerates_missing_fields(api, session, device):
+    session.get.return_value = response({"device": device})
+
+    assert await api.get_device("d1") == device
+
+
+async def test_analytics_logs_exclude_payload_values(api, session, caplog):
+    caplog.set_level("DEBUG")
+    session.get.return_value = response({"data": [{"secret": MARKER}]})
+
+    await api.list_analytics("d1")
+
+    assert MARKER not in caplog.text
+    assert "1 samples" in caplog.text
+
+
+async def test_error_body_is_not_logged_or_raised(api, session, caplog):
+    session.get.return_value = response(
+        {
+            "statusCode": 403,
+            "error": "Forbidden",
+            "message": "denied",
+            "attributes": {"token": MARKER},
+            "extra": MARKER,
+        }
+    )
+
+    with pytest.raises(ApiException) as exc:
+        await api._http(context="ctx", path="some/path")
+
+    assert str(exc.value) == "ctx: HTTP 403 Forbidden"
+    assert MARKER not in str(exc.value)
+    assert MARKER not in caplog.text
+    assert "HTTP 403 Forbidden" in caplog.text

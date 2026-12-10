@@ -12,6 +12,20 @@ from .exceptions import WebSocketConnectionException
 _LOGGER = logging.getLogger(__name__)
 
 
+def _describe_message(message) -> str:
+    """Summarise a WebSocket message for logs: topic and event key names only.
+
+    Never includes payload values. Must not raise.
+    """
+    try:
+        data = message.json()
+        event = data.get("event")
+        keys = sorted(event) if isinstance(event, dict) else []
+        return f"topic={data.get('topic')} event_keys={keys}"
+    except Exception:
+        return "unparseable"
+
+
 class MikuCareDeviceClient:
     """Websocket client for Miku Care device"""
 
@@ -56,15 +70,17 @@ class MikuCareDeviceClient:
     async def _on_message(self, message: WSMessage):
         try:
             _LOGGER.debug(
-                "_on_message: device=%s, message=%s", self._device_id, message
+                "_on_message: device=%s, %s",
+                self._device_id,
+                _describe_message(message),
             )
             await self._message_callback(message)
         except Exception as err:
             _LOGGER.error(
-                "_on_message: %s Error processing message=%s error=%s",
+                "_on_message: %s Error processing message (%s): %s",
                 self._device_id,
-                message,
-                err,
+                _describe_message(message),
+                type(err).__name__,
             )
             traceback.print_exc()
 

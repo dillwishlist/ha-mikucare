@@ -52,7 +52,7 @@ async def async_create_data(
     device_group_key = config_data.get(CONF_DEVICE_GROUP_KEY)
     device_key = config_data.get(CONF_DEVICE_KEY)
     device_password = config_data.get(CONF_DEVICE_PASSWORD)
-    _LOGGER.debug("async_create_data: username %s", username)
+    _LOGGER.debug("async_create_data: creating data")
     session = async_get_clientsession(hass)
 
     # boto3 client creation does blocking file I/O, keep it off the event loop
