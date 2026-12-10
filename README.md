@@ -14,6 +14,11 @@
 
 Maintained fork of [amosyuen/ha-mikucare](https://github.com/amosyuen/ha-mikucare), updated for current Home Assistant releases.
 
+> **Important:** This is an unofficial integration. It is not affiliated with
+> or endorsed by Miku, and it is not a medical device. It depends on Miku's
+> cloud, and readings can be up to 3 minutes old. Do not use it as a safety
+> alarm for a child's breathing.
+
 ## Requirements
 
 - Home Assistant 2024.11 or newer
@@ -69,8 +74,6 @@ For sleep automations, treat `unavailable`/`unknown` as "no change", and
 debounce `state` (for example, a template binary sensor with `delay_on` and
 `delay_off`), so short moves and outages don't end a sleep.
 
-{% if not installed %}
-
 ## Installation
 
 ### HACS
@@ -97,16 +100,15 @@ debounce `state` (for example, a template binary sensor with `delay_on` and
 8. Click "+ Add Integration"
 9. Search for "Miku Care" and sign in with your Miku account
 
-{% endif %}
-
 ## Troubleshooting
 
 - **Asked for an SMS code again:** Home Assistant shows a re-authentication
   prompt under Settings → Devices & Services. Sign in with the same Miku
   account and enter the new code. Signing in as a different account is
   refused; add it as a new integration instead.
-- **Debug logs:** add this to `configuration.yaml` and restart. Logs do not
-  include tokens or passwords, but check them before posting publicly.
+- **Debug logs:** add this to `configuration.yaml` and restart. Debug logs
+  don't include passwords or tokens, but they do include device IDs and
+  monitor state. Review and redact them before posting publicly.
 
   ```yaml
   logger:
