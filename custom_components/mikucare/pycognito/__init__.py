@@ -4,13 +4,10 @@ import logging
 import re
 
 import boto3
-import requests
-from jose import jwt
-from jose import JWTError
 
+from ..util import get_unverified_claims
 from .aws_srp import AWSSRP
 from .exceptions import MFAChallengeException
-from .exceptions import TokenVerificationException
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -183,7 +180,6 @@ class Cognito:
         self.access_claims = None
         self.custom_attributes = None
         self.base_attributes = None
-        self.pool_jwk = None
         self.mfa_tokens = None
         self.device_group_key = device_group_key
         self.device_key = device_key
@@ -205,66 +201,6 @@ class Cognito:
     @property
     def user_pool_url(self):
         return f"https://cognito-idp.{self.user_pool_region}.amazonaws.com/{self.user_pool_id}"
-
-    def get_keys(self):
-        if self.pool_jwk:
-            return self.pool_jwk
-
-        # If it is not there use the requests library to get it
-        else:
-            self.pool_jwk = requests.get(
-                f"{self.user_pool_url}/.well-known/jwks.json"
-            ).json()
-        return self.pool_jwk
-
-    def get_key(self, kid):
-        keys = self.get_keys().get("keys")
-        key = list(filter(lambda x: x.get("kid") == kid, keys))
-        return key[0]
-
-    def verify_tokens(self):
-        """
-        Verify the current id_token and access_token.  An exception will be
-        thrown if they do not pass verification.  It can be useful to call this
-        method after creating a Cognito instance where you've provided
-        externally-remembered token values.
-        """
-        self.verify_token(self.id_token, "id_token", "id")
-        self.verify_token(self.access_token, "access_token", "access")
-
-    def verify_token(self, token, id_name, token_use):
-        # https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html
-
-        kid = jwt.get_unverified_header(token).get("kid")
-        hmac_key = self.get_key(kid)
-        try:
-            verified = jwt.decode(
-                token,
-                hmac_key,
-                algorithms=["RS256"],
-                audience=self.client_id,
-                issuer=self.user_pool_url,
-                access_token=self.access_token,
-                options={
-                    "require_aud": token_use != "access",
-                    "require_iss": True,
-                    "require_exp": True,
-                },
-            )
-        except JWTError as err:
-            raise TokenVerificationException(
-                f"Your {id_name!r} token could not be verified ({err})."
-            ) from None
-
-        token_use_verified = verified.get("token_use") == token_use
-        if not token_use_verified:
-            raise TokenVerificationException(
-                f"Your {id_name!r} token use ({token_use!r}) could not be verified."
-            )
-
-        setattr(self, id_name, token)
-        setattr(self, f"{token_use}_claims", verified)
-        return verified
 
     def get_user_obj(
         self, username=None, attribute_list=None, metadata=None, attr_map=None
@@ -314,7 +250,7 @@ class Cognito:
         if not self.access_token:
             raise AttributeError("Access Token Required to Check Token")
         now = datetime.datetime.now()
-        dec_access_token = jwt.get_unverified_claims(self.access_token)
+        dec_access_token = get_unverified_claims(self.access_token)
 
         if now > datetime.datetime.fromtimestamp(dec_access_token["exp"]):
             expired = True
@@ -762,14 +698,9 @@ class Cognito:
         Helper function to verify and set token attributes based on a Cognito
         AuthenticationResult.
         """
-        # Verify fails for some reason even though tokens work fine
-        # self.verify_token(
-        #     tokens["AuthenticationResult"]["AccessToken"], "access_token", "access"
-        # )
-        # self.verify_token(tokens["AuthenticationResult"]["IdToken"], "id_token", "id")
-        # if "RefreshToken" in tokens["AuthenticationResult"]:
-        #     self.refresh_token = tokens["AuthenticationResult"]["RefreshToken"]
-        # self.token_type = tokens["AuthenticationResult"]["TokenType"]
+        # Tokens are not signature-verified here: they arrive directly from
+        # Cognito over TLS and are only forwarded to Miku's API, which
+        # verifies them itself.
 
         auth = tokens["AuthenticationResult"]
         self.access_token = auth["AccessToken"]
