@@ -110,7 +110,7 @@ class MikuCareDeviceData:
             data = {}
 
         if data.get("connectionStatus") == "connected":
-            self.power = data.get("state", {}).get("standbyMode") == "inactive"
+            self.power = (data.get("state") or {}).get("standbyMode") == "inactive"
         else:
             self.power = None
         if not self.power:

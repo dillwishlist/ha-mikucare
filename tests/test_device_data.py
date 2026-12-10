@@ -157,6 +157,7 @@ def test_active_device_is_powered_and_keeps_live_data(clock):
         (DEVICE_STANDBY, False),
         (DEVICE_OFFLINE, None),
         ({**DEVICE_ACTIVE, "state": {}}, False),
+        ({**DEVICE_ACTIVE, "state": None}, False),
         ({}, None),
         (None, None),
     ],

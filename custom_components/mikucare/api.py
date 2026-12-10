@@ -124,7 +124,7 @@ class MikuCareApi:
         if status is not None:
             if (
                 status == 401
-                and json.get("attributes", {}).get("error") == "Expired token"
+                and (json.get("attributes") or {}).get("error") == "Expired token"
             ):
                 raise AuthException(json)
 

@@ -71,6 +71,7 @@ async def test_expired_token_raises_auth_exception(api, session):
     [
         {"statusCode": 500},
         {"statusCode": 401, "attributes": {"error": "Forbidden"}},
+        {"statusCode": 401, "attributes": None},
         {"statusCode": 404, "message": "Not found"},
     ],
 )
