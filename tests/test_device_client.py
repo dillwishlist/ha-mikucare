@@ -45,9 +45,7 @@ def api(socket) -> MagicMock:
 
 @pytest.fixture
 async def client(api):
-    client = MikuCareDeviceClient(
-        api, "device-1", message_callback=AsyncMock(), close_callback=AsyncMock()
-    )
+    client = MikuCareDeviceClient(api, "device-1", message_callback=AsyncMock())
     yield client
     await client.disconnect()
 

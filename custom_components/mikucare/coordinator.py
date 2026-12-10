@@ -2,7 +2,6 @@
 import asyncio
 import logging
 import time
-from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
 from typing import Any
@@ -158,9 +157,7 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
             api,
             device_id,
             message_callback=self._message_callback,
-            close_callback=self._async_update_data,
         )
-        self._on_close: list[Callable] = []
 
         super().__init__(
             hass,

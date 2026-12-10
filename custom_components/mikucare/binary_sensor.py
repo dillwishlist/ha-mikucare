@@ -54,7 +54,7 @@ class MikuCareDevicePowerSensor(MikuCareCoordinatorEntity, BinarySensorEntity):
     @property
     def is_on(self):
         data = self.coordinator.data
-        if data is None:
+        if data is None:  # pragma: no cover
             return None
         return data.power
 
