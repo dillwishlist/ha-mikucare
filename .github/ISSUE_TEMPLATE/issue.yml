@@ -24,21 +24,32 @@ body:
       required: true
     attributes:
       label: Miku Care Version
-      placeholder: e.g. v2.2.5
+      placeholder: e.g. 1.3.0
   - type: input
     validations:
       required: true
     attributes:
-      label: Router Model
-      placeholder: e.g. Deco x60
+      label: Home Assistant Version
+      placeholder: e.g. 2026.12.0
   - type: markdown
     attributes:
       value: |
         # Details
   - type: textarea
     validations:
-      required: true
+      required: false
     attributes:
-      label: Debugging Information
+      label: Debug logs
       description: >-
-        Bugs **MUST** include debugging logs from general steps in https://github.com/amosyuen/ha-mikucare/blob/master/DEBUGGING.md.
+        Logs help us a lot, so please include them if you can. To enable debug
+        logging, add this to `configuration.yaml`, restart Home Assistant, and
+        reproduce the problem:
+
+        ```yaml
+        logger:
+          logs:
+            custom_components.mikucare: debug
+        ```
+
+        **Before pasting, remove email addresses, names and device IDs.**
+      render: text
