@@ -22,10 +22,16 @@
     "error": {
       "invalid_auth": "Invalid authentication",
       "invalid_mfa_code": "Invalid Multifactor Auth Code",
-      "timeout_connect": "Timeout establishing connection",
       "unknown": "Unexpected error",
       "session_expired": "Code expired or already used. Sign in again to get a new code.",
-      "wrong_account": "This is a different Miku account. Sign in with the account this integration was set up with."
+      "wrong_account": "This is a different Miku account. Sign in with the account this integration was set up with.",
+      "cannot_connect": "Failed to connect",
+      "too_many_attempts": "Too many attempts. Wait a few minutes, then try again.",
+      "password_reset_required": "Miku requires a password reset for this account. Reset it in the Miku app, then sign in here.",
+      "user_not_confirmed": "This Miku account is not confirmed yet. Finish sign-up in the Miku app, then sign in here.",
+      "unsupported_app_mfa": "This integration supports SMS sign-in codes only, not authenticator app codes.",
+      "unsupported_new_password": "Miku asks for a new password. Set it in the Miku app, then sign in here with the new password.",
+      "unsupported_challenge": "Miku asked for a sign-in step this integration does not support."
     }
   },
   "entity": {

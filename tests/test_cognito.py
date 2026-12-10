@@ -13,7 +13,13 @@ from custom_components.mikucare.const import COGNITO_USER_POOL_ID
 from custom_components.mikucare.pycognito.exceptions import (
     DeviceSrpAuthChallengeException,
 )
+from custom_components.mikucare.pycognito.exceptions import (
+    ForceChangePasswordException,
+)
 from custom_components.mikucare.pycognito.exceptions import SMSMFAChallengeException
+from custom_components.mikucare.pycognito.exceptions import (
+    SoftwareTokenMFAChallengeException,
+)
 
 
 @pytest.fixture
@@ -90,11 +96,40 @@ async def test_device_challenge_authenticates_device(cognito):
     cognito.authenticate_device.assert_called_once_with("device-password")
 
 
-async def test_sms_challenge_needs_reauth(cognito):
-    cognito.authenticate.side_effect = SMSMFAChallengeException("sms", {})
+@pytest.mark.parametrize(
+    "error",
+    [
+        SMSMFAChallengeException("sms", {"Session": "SECRET-SESSION"}),
+        SoftwareTokenMFAChallengeException("totp", {"Session": "SECRET-SESSION"}),
+        ForceChangePasswordException("new password"),
+        NotImplementedError("The X challenge is not supported"),
+    ],
+)
+async def test_challenge_needs_reauth(cognito, error):
+    cognito.authenticate.side_effect = error
+
+    with pytest.raises(ConfigEntryAuthFailed) as raised:
+        await login(cognito, "password", "device-password")
+
+    # Raised "from None" so the challenge response is not logged with it
+    assert raised.value.__cause__ is None
+    assert raised.value.__suppress_context__
+
+
+async def test_unsupported_device_challenge_needs_reauth(cognito):
+    cognito.authenticate.side_effect = DeviceSrpAuthChallengeException("device")
+    cognito.authenticate_device.side_effect = NotImplementedError("unsupported")
 
     with pytest.raises(ConfigEntryAuthFailed):
         await login(cognito, "password", "device-password")
+
+
+def test_mfa_challenge_str_hides_session():
+    error = SMSMFAChallengeException("x", {"Session": "MARK"})
+
+    assert "MARK" not in str(error)
+    assert "MARK" not in repr(error)
+    assert error.get_tokens() == {"Session": "MARK"}
 
 
 async def test_unexpected_login_error_is_raised(cognito):

@@ -14,7 +14,9 @@ class MFAChallengeException(WarrantException):
     """Raised when MFA is required."""
 
     def __init__(self, message, tokens, *args, **kwargs):
-        super().__init__(message, tokens, *args, **kwargs)
+        # Keep the challenge response (it holds the Session) out of str(),
+        # tracebacks and logs
+        super().__init__(message)
         self.message = message
         self._tokens = tokens
 
