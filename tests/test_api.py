@@ -132,6 +132,32 @@ async def test_login_without_on_login(api, session):
     assert api.access_token == "api-token"
 
 
+async def test_login_with_current_token_logs_in(api, session):
+    api.access_token = "old-token"
+    session.post.return_value = response({"token": "new-token"})
+
+    with patch(
+        "custom_components.mikucare.api.cognito_login", new=AsyncMock()
+    ) as cognito_login:
+        await api.login("old-token")
+
+    cognito_login.assert_awaited_once()
+    assert api.access_token == "new-token"
+
+
+async def test_login_skips_when_token_already_renewed(api, session):
+    api.access_token = "new-token"
+
+    with patch(
+        "custom_components.mikucare.api.cognito_login", new=AsyncMock()
+    ) as cognito_login:
+        assert await api.login("old-token") is None
+
+    cognito_login.assert_not_awaited()
+    session.post.assert_not_awaited()
+    assert api.access_token == "new-token"
+
+
 async def test_list_devices(api, session):
     session.get.return_value = response({"devices": [{"deviceId": "d1"}]})
 

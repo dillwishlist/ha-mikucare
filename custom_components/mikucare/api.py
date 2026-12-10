@@ -42,26 +42,39 @@ class MikuCareApi:
         self._on_login = on_login
         self.session = session
         self.access_token = None
+        # One coordinator per device shares this API: serialise re-logins so
+        # concurrent 401s do not race on the shared Cognito token state
+        self._login_lock = asyncio.Lock()
 
         self._device_password = device_password
         self._password = password
 
-    async def login(self):
-        await cognito_login(self.cognito, self._password, self._device_password)
-        if self._on_login is not None:
-            self._on_login()
-        _LOGGER.debug("login: Miku log in")
-        user = await self._http(
-            context="login",
-            path="users/login",
-            method="post",
-            payload={"cognitoToken": self.cognito.id_token},
-        )
-        # The response holds the Miku API token: never log its values
-        _LOGGER.debug("login: Miku login ok, response fields=%s", sorted(user))
+    async def login(self, used_token=None):
+        """Log in to Cognito and the Miku API.
 
-        self.access_token = user["token"]
-        return user
+        used_token is the access token a failed request was sent with. If
+        another caller has already replaced it, skip the login: the caller
+        just retries with the new token.
+        """
+        async with self._login_lock:
+            if used_token is not None and used_token != self.access_token:
+                _LOGGER.debug("login: token already renewed by another caller")
+                return None
+            await cognito_login(self.cognito, self._password, self._device_password)
+            if self._on_login is not None:
+                self._on_login()
+            _LOGGER.debug("login: Miku log in")
+            user = await self._http(
+                context="login",
+                path="users/login",
+                method="post",
+                payload={"cognitoToken": self.cognito.id_token},
+            )
+            # The response holds the Miku API token: never log its values
+            _LOGGER.debug("login: Miku login ok, response fields=%s", sorted(user))
+
+            self.access_token = user["token"]
+            return user
 
     async def list_devices(self):
         response = await self._http(context="list_devices", path="users/me/devices")
