@@ -1,14 +1,42 @@
+# Weekly, grouped updates: about one PR per group per week.
+# Runtime requirements in custom_components/mikucare/manifest.json are not
+# read by Dependabot; check those by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: daily
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
   - package-ecosystem: pip
-    directory: "/.github/workflows"
+    directories:
+      - "/"
+      - "/.github/workflows"
     schedule:
-      interval: daily
-  - package-ecosystem: pip
-    directory: "/"
-    schedule:
-      interval: daily
+      interval: weekly
+    groups:
+      # Lint tools are pinned; a new black or flake8 can change formatting
+      # or rules, so keep them apart from test dependencies.
+      lint-tools:
+        patterns:
+          - "black"
+          - "flake8"
+          - "reorder-python-imports"
+          - "pre-commit"
+          - "pip"
+      # Each pytest-homeassistant-custom-component release pins a newer
+      # Home Assistant core, so this group doubles as an HA upgrade test.
+      test-deps:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "black"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "flake8"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "reorder-python-imports"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pre-commit"
+        update-types: ["version-update:semver-major"]
