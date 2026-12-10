@@ -151,6 +151,8 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
 
         device_id = device["deviceId"]
         self.client = MikuCareDeviceClient(
+            hass,
+            config_entry,
             api,
             device_id,
             message_callback=self._message_callback,

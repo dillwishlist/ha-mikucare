@@ -5,6 +5,8 @@ import traceback
 
 import aiohttp
 from aiohttp import WSMessage
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 
 from .api import MikuCareApi
 from .exceptions import WebSocketConnectionException
@@ -29,12 +31,20 @@ def _describe_message(message) -> str:
 class MikuCareDeviceClient:
     """Websocket client for Miku Care device"""
 
-    def __init__(self, api: MikuCareApi, device_id: str, message_callback):
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        config_entry: ConfigEntry,
+        api: MikuCareApi,
+        device_id: str,
+        message_callback,
+    ):
+        self._hass = hass
+        self._config_entry = config_entry
         self._device_id = device_id
         self._message_callback = message_callback
         self.api = api
         self.socket: aiohttp.ClientWebSocketResponse = None
-        self.loop: asyncio.AbstractEventLoop = asyncio.get_event_loop()
         self.task = None
 
     async def connect(self):
@@ -47,7 +57,13 @@ class MikuCareDeviceClient:
             )
         except Exception as exc:
             raise WebSocketConnectionException(f"{type(exc).__name__}: {exc}") from exc
-        self.task = self.loop.create_task(self._process_messages())
+        # Tied to the config entry so Home Assistant cancels it on unload
+        # and shutdown
+        self.task = self._config_entry.async_create_background_task(
+            self._hass,
+            self._process_messages(),
+            f"mikucare device {self._device_id} websocket",
+        )
         self.task.add_done_callback(self._on_task_done)
         await self._on_open()
 
@@ -82,9 +98,22 @@ class MikuCareDeviceClient:
                 _describe_message(message),
                 type(err).__name__,
             )
-            traceback.print_exc()
+            # Stack frames only: the exception message can carry payload values
+            _LOGGER.debug(
+                "_on_message: %s Traceback:\n%s",
+                self._device_id,
+                "".join(traceback.format_tb(err.__traceback__)),
+            )
 
     def _on_task_done(self, task: asyncio.Task) -> None:
+        # Retrieve the exception so asyncio does not warn that it was never
+        # retrieved. Log the type only: the message can carry payload values.
+        if not task.cancelled() and (exc := task.exception()) is not None:
+            _LOGGER.debug(
+                "_on_task_done: device=%s reader failed: %s",
+                self._device_id,
+                type(exc).__name__,
+            )
         # Socket closed by the server. Clear state so the coordinator's next
         # poll reconnects. Ignore tasks replaced by a newer connection.
         if task is self.task:
