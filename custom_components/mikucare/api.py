@@ -13,6 +13,18 @@ from .pycognito import Cognito
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def _summarize_device(device) -> dict:
+    """Return only the non-identifying fields of a device that are safe to log."""
+    device = device or {}
+    return {
+        "deviceId": device.get("deviceId"),
+        "connectionStatus": device.get("connectionStatus"),
+        "standbyMode": (device.get("state") or {}).get("standbyMode"),
+        "mikuVersion": device.get("mikuVersion"),
+    }
+
+
 BASE_URL = "https://api.mikucloud.com"
 TIMEOUT = 60
 
@@ -54,13 +66,15 @@ class MikuCareApi:
     async def list_devices(self):
         response = await self._http(context="list_devices", path="users/me/devices")
         devices = response["devices"]
-        _LOGGER.debug("list_devices: devices=%s", devices)
+        _LOGGER.debug(
+            "list_devices: devices=%s", [_summarize_device(d) for d in devices]
+        )
         return devices
 
     async def get_device(self, device_id: str):
         response = await self._http(context="get_device", path=f"devices/{device_id}")
         device = response["device"]
-        _LOGGER.debug("get_device(%s): device=%s", device_id, device)
+        _LOGGER.debug("get_device(%s): device=%s", device_id, _summarize_device(device))
         return device
 
     async def list_analytics(
@@ -79,7 +93,7 @@ class MikuCareApi:
             },
         )
         data = response["data"]
-        _LOGGER.debug("list_analytics(%s): data=%s", device_id, data)
+        _LOGGER.debug("list_analytics(%s): %s samples", device_id, len(data or []))
         return data
 
     def get_headers(self):
@@ -128,13 +142,9 @@ class MikuCareApi:
             ):
                 raise AuthException(json)
 
-            _LOGGER.error(
-                "_http: %s %s %s: json=%s",
-                context,
-                method,
-                path,
-                json,
-            )
-            raise ApiException(f"{context} {method} {path}:\n{json}")
+            # The body can echo tokens or personal data: keep only these fields
+            message = f"{context}: HTTP {status} {json.get('error')}"
+            _LOGGER.error("_http: %s %s: %s", method, path, message)
+            raise ApiException(message)
 
         return json
