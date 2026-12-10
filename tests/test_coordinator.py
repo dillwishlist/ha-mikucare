@@ -89,6 +89,35 @@ async def test_other_messages_are_ignored(hass: HomeAssistant, coordinator, mess
     assert coordinator.data.breaths is None
 
 
+@pytest.mark.parametrize("time_value", ["x", 1700000000000])
+async def test_analytics_with_bad_time_still_updates(
+    hass: HomeAssistant, coordinator, time_value
+):
+    event = {**ANALYTICS_EVENT, "time": time_value}
+    await coordinator.send(ws_message(f"{DEVICE_ID}/analytics", event))
+    await hass.async_block_till_done()
+
+    assert state(hass, "sensor", "breaths") == "32"
+    assert state(hass, "sensor", "state") == "sleeping"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [[1, 2], "text", {"topic": f"{DEVICE_ID}/analytics", "event": [1]}],
+)
+async def test_malformed_json_is_ignored(
+    hass: HomeAssistant, coordinator, caplog, payload
+):
+    message = ws_message("x", {})
+    message.json.return_value = payload
+
+    await coordinator.send(message)
+    await hass.async_block_till_done()
+
+    assert coordinator.data.breaths is None
+    assert "Error" not in caplog.text
+
+
 async def test_poll_updates_power(hass: HomeAssistant, coordinator, device):
     await receive_analytics(hass, coordinator)
     device.update(DEVICE_STANDBY)

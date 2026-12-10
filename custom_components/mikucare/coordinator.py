@@ -2,7 +2,6 @@
 import asyncio
 import logging
 import time
-from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
@@ -58,7 +57,6 @@ class MikuCareDeviceData:
         self,
     ) -> None:
         # Analytics
-        self.analytics_update_time = datetime.fromtimestamp(0)
         # Local monotonic receive time: immune to DST and device clock skew
         self.analytics_received: float | None = None
         self.breaths = None
@@ -85,7 +83,6 @@ class MikuCareDeviceData:
         if data is None:
             data = {}
 
-        self.analytics_update_time = datetime.fromtimestamp(data.get("time") or 0)
         self.analytics_received = time.monotonic() if data else None
         self.breaths = data.get("bpm")
         self.humidity = data.get("humid")
@@ -219,6 +216,10 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
     async def _message_callback(self, message: WSMessage):
         if message.type == WSMsgType.TEXT:
             data = message.json()
+            if not isinstance(data, dict):
+                return
+            if not isinstance(data.get("event"), (dict, type(None))):
+                return
             topic = data.get("topic")
             device_id = self.device["deviceId"]
             if topic == f"{device_id}/analytics":

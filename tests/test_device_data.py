@@ -76,7 +76,6 @@ def test_analytics_fields_are_mapped(clock):
     assert data.sound_max == 40
     assert data.sound_min == 20
     assert data.speaker_state == "music"
-    assert data.analytics_update_time.timestamp() == ANALYTICS["time"]
     assert data.analytics_received == 1000.0
 
 
@@ -108,17 +107,18 @@ def test_empty_analytics_clears_fields(clock, payload):
     data.update_from_analytics_data(payload)
 
     assert data.analytics_received is None
-    assert data.analytics_update_time.timestamp() == 0
     for field in ANALYTICS_FIELDS:
         assert getattr(data, field) is None
 
 
-def test_analytics_with_null_time_uses_epoch(clock):
+@pytest.mark.parametrize("time_value", [None, "x", 1700000000000, 1e30])
+def test_analytics_tolerates_bad_time(clock, time_value):
     data = MikuCareDeviceData()
 
-    data.update_from_analytics_data({"time": None})
+    data.update_from_analytics_data({**ANALYTICS, "time": time_value})
 
-    assert data.analytics_update_time.timestamp() == 0
+    assert data.breaths == ANALYTICS["bpm"]
+    assert data.state == "sleeping"
 
 
 def test_rnd_data_fields_are_mapped():
