@@ -65,6 +65,16 @@ async def test_failed_refresh_falls_back_to_password(cognito):
     cognito.authenticate.assert_called_once_with("password")
 
 
+async def test_transient_refresh_error_does_not_fall_back_to_password(cognito):
+    cognito.refresh_token = "refresh"
+    cognito.renew_access_token.side_effect = ConnectionError("network down")
+
+    with pytest.raises(ConnectionError):
+        await login(cognito, "password", "device-password")
+
+    cognito.authenticate.assert_not_called()
+
+
 async def test_no_refresh_token_logs_in_with_password(cognito):
     await login(cognito, "password", "device-password")
 
