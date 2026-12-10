@@ -2,5 +2,4 @@
 # release: each one pins a matching Home Assistant core version.
 pytest-homeassistant-custom-component==0.13.375
 boto3>=1.26.59
-python-jose>=3.3.0
 pytest-timeout
