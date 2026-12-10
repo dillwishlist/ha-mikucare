@@ -6,13 +6,16 @@ on:
       - main
       - master
 
+permissions:
+  issues: write
+
 jobs:
   labeler:
     name: Labeler
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Run Labeler
         uses: crazy-max/ghaction-github-labeler@v4.2.0
