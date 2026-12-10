@@ -75,18 +75,23 @@ async def test_expired_token_raises_auth_exception(api, session):
         {"statusCode": 404, "message": "Not found"},
     ],
 )
-async def test_error_status_raises_api_exception(api, session, json):
+async def test_error_status_raises_api_exception(api, session, json, caplog):
     session.get.return_value = response(json)
 
     with pytest.raises(ApiException):
         await api._http(context="test", path="some/path")
 
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
-async def test_network_error_is_raised(api, session):
+
+async def test_network_error_is_raised(api, session, caplog):
     session.get.side_effect = ClientError("connection reset")
 
     with pytest.raises(ClientError):
         await api._http(context="test", path="some/path")
+
+    # The coordinator logs the failure once; _http must not add errors
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
 
 async def test_slow_request_times_out(api, session):
@@ -220,6 +225,7 @@ async def test_analytics_logs_exclude_payload_values(api, session, caplog):
 
 
 async def test_error_body_is_not_logged_or_raised(api, session, caplog):
+    caplog.set_level("DEBUG")
     session.get.return_value = response(
         {
             "statusCode": 403,

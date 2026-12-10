@@ -231,7 +231,11 @@ class MikuCareDeviceUpdateCoordinator(DataUpdateCoordinator):
 
     def _set_updated_data(self, data: MikuCareDeviceData) -> None:
         self.data = data
-        self.last_update_success = True
+        # Leave last_update_success to the REST poll: setting it here made
+        # entities flap between unavailable and available during a cloud
+        # outage and reset the coordinator's log-once logic. Do not use
+        # async_set_updated_data either: it reschedules the poll on every
+        # message, so power/standby would never refresh.
         self.async_update_listeners()
 
     async def disconnect(self):

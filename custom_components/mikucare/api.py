@@ -123,7 +123,8 @@ class MikuCareApi:
                     json=payload,
                 )
         except Exception as err:
-            _LOGGER.error(
+            # Debug only: the caller raises and the coordinator logs once
+            _LOGGER.debug(
                 "_http: %s %s %s: error=%s",
                 context,
                 method,
@@ -144,7 +145,7 @@ class MikuCareApi:
 
             # The body can echo tokens or personal data: keep only these fields
             message = f"{context}: HTTP {status} {json.get('error')}"
-            _LOGGER.error("_http: %s %s: %s", method, path, message)
+            _LOGGER.debug("_http: %s %s: %s", method, path, message)
             raise ApiException(message)
 
         return json
