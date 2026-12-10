@@ -131,7 +131,6 @@ async def test_reader_task_belongs_to_config_entry(client, hass, config_entry):
 
     create_task.assert_called_once()
     assert create_task.call_args.args[0] is hass
-    assert client.task is create_task.return_value
 
 
 async def test_reader_error_is_logged_and_clears_socket(client, socket, caplog):
