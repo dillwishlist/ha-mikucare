@@ -15,12 +15,9 @@ _LOGGER = logging.getLogger(__name__)
 class MikuCareDeviceClient:
     """Websocket client for Miku Care device"""
 
-    def __init__(
-        self, api: MikuCareApi, device_id: str, message_callback, close_callback
-    ):
+    def __init__(self, api: MikuCareApi, device_id: str, message_callback):
         self._device_id = device_id
         self._message_callback = message_callback
-        self._close_callback = close_callback
         self.api = api
         self.socket: aiohttp.ClientWebSocketResponse = None
         self.loop: asyncio.AbstractEventLoop = asyncio.get_event_loop()
@@ -71,9 +68,6 @@ class MikuCareDeviceClient:
             )
             traceback.print_exc()
 
-    async def _on_error(self, error: str = "Unspecified") -> None:
-        _LOGGER.debug("_on_error: device=%s, error=%s", self._device_id, error)
-
     def _on_task_done(self, task: asyncio.Task) -> None:
         # Socket closed by the server. Clear state so the coordinator's next
         # poll reconnects. Ignore tasks replaced by a newer connection.
@@ -81,11 +75,6 @@ class MikuCareDeviceClient:
             _LOGGER.debug("_on_task_done: device=%s", self._device_id)
             self.socket = None
             self.task = None
-
-    async def _on_close(self, future="") -> None:
-        _LOGGER.debug("_on_close: device=%s", self._device_id)
-        self.socket = None
-        await self._close_callback()
 
     async def send_message(self, message):
         if self.socket is None:

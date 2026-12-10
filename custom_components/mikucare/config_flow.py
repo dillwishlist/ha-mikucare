@@ -26,9 +26,7 @@ CONF_MFA_CODE = "mfa_code"
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
 
-def _get_auth_schema(data: dict[str:Any]):
-    if data is None:
-        data = {}
+def _get_auth_schema(data: dict[str, Any]):
     return {
         vol.Required(CONF_USERNAME, default=data.get(CONF_USERNAME, "")): str,
         # Never send a password back to the browser as a form default
@@ -36,9 +34,7 @@ def _get_auth_schema(data: dict[str:Any]):
     }
 
 
-def _get_mfa_schema(data: dict[str:Any]):
-    if data is None:
-        data = {}
+def _get_mfa_schema():
     return {
         vol.Required(CONF_MFA_CODE): str,
     }
@@ -112,7 +108,7 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.debug("async_step_auth: SMS MFA Challenge")
                 return self.async_show_form(
                     step_id="mfa_auth",
-                    data_schema=vol.Schema(_get_mfa_schema(user_input)),
+                    data_schema=vol.Schema(_get_mfa_schema()),
                     errors=errors,
                 )
             except Exception:  # noqa: BLE001
@@ -148,7 +144,7 @@ class MikuCareFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="mfa_auth",
-            data_schema=vol.Schema(_get_mfa_schema(user_input)),
+            data_schema=vol.Schema(_get_mfa_schema()),
             errors=errors,
         )
 

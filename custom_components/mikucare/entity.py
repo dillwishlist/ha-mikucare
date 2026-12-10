@@ -17,7 +17,7 @@ class MikuCareCoordinatorEntity(CoordinatorEntity[MikuCareDeviceUpdateCoordinato
     @property
     def device_info(self) -> DeviceInfo:
         device = self.coordinator.device
-        if device is None:
+        if device is None:  # pragma: no cover
             return None
 
         return DeviceInfo(

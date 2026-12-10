@@ -128,14 +128,10 @@ class MikuCareDeviceSensor(MikuCareCoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self) -> Any:
-        if self.coordinator.data is None:
+        if self.coordinator.data is None:  # pragma: no cover
             return None
 
         return getattr(self.coordinator.data, self._key)
-
-    # @callback
-    # async def async_on_demand_update(self):
-    #     await self.coordinator.async_request_refresh()
 
     @callback
     def _handle_coordinator_update(self) -> None:
