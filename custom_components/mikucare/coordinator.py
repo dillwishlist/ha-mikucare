@@ -42,10 +42,12 @@ _LOGGER: logging.Logger = logging.getLogger(__package__)
 async def async_call_with_retry(api, func, args=None):
     if args is None:
         args = []
+    # The token this request is sent with: login() skips if it has changed
+    used_token = api.access_token
     try:
         return await func(*args)
     except AuthException:
-        await api.login()
+        await api.login(used_token)
         return await func(*args)
     except asyncio.TimeoutError:
         # Retry for timeouts

@@ -63,11 +63,12 @@ def mock_api_cls(mock_cognito, device) -> Generator[MagicMock]:
     """
     api = create_autospec(MikuCareApi, instance=True)
 
-    async def login():
+    async def login(used_token=None):
         on_login = api_cls.call_args.kwargs.get("on_login")
         if on_login is not None:
             on_login()
 
+    api.access_token = None
     api.login.side_effect = login
     api.list_devices.side_effect = lambda: [device]
     api.get_device.side_effect = lambda device_id: device
