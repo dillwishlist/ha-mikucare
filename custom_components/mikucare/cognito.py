@@ -64,8 +64,10 @@ async def login(cognito: Cognito, password: str, device_password: str):
                 _LOGGER.debug("login: Get access token from refresh token")
                 await call_cognito(cognito, cognito.renew_access_token)
             return
-        except Exception as err:
-            _LOGGER.debug("login: Error refreshing tokens: %s", err)
+        except ConfigEntryAuthFailed as err:
+            # Only a rejected refresh token justifies a full password login;
+            # transient errors propagate so no unwanted SMS MFA code is sent.
+            _LOGGER.debug("login: Refresh token rejected: %s", err)
 
     try:
         _LOGGER.debug("login: Log in")
